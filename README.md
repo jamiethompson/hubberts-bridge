@@ -2,6 +2,8 @@
 
 Work the manual level crossing at [Hubberts Bridge](https://en.wikipedia.org/wiki/Hubberts_Bridge), Lincolnshire. Cars queue across the tracks, Alan and Keith swing the gates by hand, and the next train is due in ten minutes. Or leave **Auto signals** on and follow a golfer round Boston West.
 
+**[Play Hubberts Bridge in your browser](https://jamiethompson.github.io/hubberts-bridge/)**
+
 ## Play locally
 
 Use Node.js 24 with npm. The game includes its artwork, fonts and timetables. You can play and run the standard checks without installing any packages.
