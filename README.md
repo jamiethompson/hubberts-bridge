@@ -1,0 +1,43 @@
+# Hubberts Bridge
+
+Work the manual level crossing at [Hubberts Bridge](https://en.wikipedia.org/wiki/Hubberts_Bridge), Lincolnshire. Cars queue across the tracks, Alan and Keith swing the gates by hand, and the next train is due in ten minutes. Or leave **Auto signals** on and follow a golfer round Boston West.
+
+## Play locally
+
+Use Node.js 24 with npm. The game includes its artwork, fonts and timetables. You can play and run the standard checks without installing any packages.
+
+```sh
+npm start
+```
+
+Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). The local server serves `game/` on the loopback interface. Use the same address and port to resume a saved shift. Stop the server with Ctrl+C.
+
+## Work the crossing
+
+- **Timetable** lets you pick a date or replay a train’s approach. One real second advances the village clock by a minute. Use **Next train** to skip a quiet spell.
+- Switch off **Auto signals** to take charge. Clear the signal early enough for the keepers to close both gates. If traffic blocks the tracks, **Summon Alan** stops the queue. He slows down if you call him out too often.
+- Open the shift selector at the top left for three turn-based puzzles. Each shift keeps your best percentage of trains on time.
+- Open **Village → Diary** to visit a particular moment. **Return** takes you back to your previous date and time. The [village guide](VILLAGE.md) lists events, example dates and sources.
+
+## Data and saved games
+
+The simulation runs in your browser. It saves shifts, preferences, imported timetable data and cached weather in local storage. The game requests updates from public sources for transport, weather, bank holidays and river conditions. If a source is unavailable, it can use bundled schedules, cached records and simulated conditions.
+
+The village clock follows UK local time. Published timetables and local records inform the simulation. Delays, individual journeys and many village events are fictional. Check **Timetable → Data sources** and **Village → Village data** for coverage and sources.
+
+## Development
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the Node.js tests |
+| `npm run build` | Recreate `dist/` with the static game files using Bash |
+| `npm run validate` | Check the contents, module syntax and asset references in `dist/` |
+| `npm run check` | Run the tests, build and validation in sequence |
+
+The contents of `dist/` can be served from a static web server. The local preview server is only needed during development.
+
+### Artwork
+
+Run `npm install` to install the optional scenery tools. Edit the map generator in `draw-scenery.mjs` and the district modules at the repository root. Use `npm run check:scenery` to check the existing layers, or `npm run build:scenery` to regenerate and check them. Regeneration overwrites the generated files in `game/`.
+
+For font changes, install fontTools in a Python 3 virtual environment and run `python3 scripts/lettering.py`.

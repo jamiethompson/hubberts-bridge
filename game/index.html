@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15202f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Work the gates and signals at Hubberts Bridge in Lincolnshire. Watch the village go by or take charge of the Poacher Line timetable."
+    />
+    <link rel="icon" href="./icon.png" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="preload" href="./ground.png" as="image" />
+    <link rel="preload" href="./hubberts-regular.woff" as="font" type="font/woff" crossorigin />
+    <link rel="preload" href="./hubberts-bold.woff" as="font" type="font/woff" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <title>Hubberts Bridge</title>
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <img src="./icon.png" alt="" width="44" height="44" />
+        <h1>Hubberts Bridge</h1>
+      </div>
+      <div class="tools">
+        <button id="weather" aria-label="Village time and weather" aria-haspopup="dialog">
+          <canvas id="sky" width="28" height="24" aria-hidden="true"></canvas>
+          <span id="temperature"></span>
+          <span class="place" id="weather-source"></span>
+          <span class="local-time" id="local"></span>
+        </button>
+        <span class="divider"></span>
+        <button class="tool" id="help" aria-label="How to play" aria-description="How to play" data-icon="help"></button>
+        <button
+          class="tool"
+          id="settings"
+          aria-label="Settings"
+          aria-description="Settings"
+          data-icon="settings"
+        ></button>
+      </div>
+    </header>
+    <main>
+      <section id="map" aria-label="Hubberts Bridge station">
+        <canvas
+          id="world"
+          aria-label="Isometric railway. The platforms lie between the road crossing and the single track to Boston. Drag to pan, pinch to switch between normal size and 2×."
+        ></canvas>
+        <button id="pin1" class="pin" hidden></button>
+        <button id="pin2" class="pin" hidden></button>
+        <button id="shifts" class="floating" aria-label="Choose shift" aria-haspopup="dialog">
+          <span class="shift-id" id="shift-id"></span><span id="shift-title"></span
+          ><span data-icon="down"></span>
+        </button>
+        <button id="places" class="floating" aria-haspopup="dialog" aria-description="Explore the village">
+          <span data-icon="map"></span>Village
+        </button>
+        <button id="bus-board" class="floating" aria-haspopup="dialog" aria-description="Village bus timetable">
+          <span data-icon="bus"></span><span id="bus-route"></span><span id="bus-to"></span><strong id="bus-when"></strong>
+        </button>
+        <button id="following" class="floating" hidden aria-description="Stop following">
+          <canvas width="32" height="22" aria-hidden="true"></canvas>
+          <span><strong id="follow-name"></strong><small id="follow-action"></small></span>
+          <span data-icon="close"></span>
+        </button>
+        <button id="incident" class="floating" aria-description="View the A1121 junction" hidden>
+          <span data-icon="alert"></span>
+          <span><strong id="incident-name"></strong><small id="incident-stage"></small></span>
+          <span data-icon="focus"></span>
+        </button>
+        <div class="map-controls">
+          <div class="floating">
+            <button aria-label="Zoom in" aria-description="Zoom to 2×" id="plus" data-icon="plus"></button>
+            <button aria-label="Zoom out" aria-description="Return to normal size" id="minus" data-icon="minus"></button>
+          </div>
+          <button
+            class="floating"
+            id="centre"
+            aria-label="Centre on station"
+            aria-description="Centre on station"
+            data-icon="centre"
+          ></button>
+        </div>
+      </section>
+
+      <section class="console" aria-label="Signal controls">
+        <div class="console-inner">
+          <div class="road" aria-label="Road traffic">
+            <button id="junction" aria-description="View the A1121 junction">
+              <span data-icon="car"></span>
+              <span><strong id="track">Tracks clear</strong><small id="queue"></small></span>
+            </button>
+            <button id="hold"><span data-icon="stop"></span><span id="hold-label">Summon Alan</span></button>
+            <button id="police"><span data-icon="police"></span><span id="call-label">Call police</span></button>
+          </div>
+          <div class="status">
+            <div class="timing">
+              <span class="clock"
+                ><span data-icon="clock"></span><time id="clock" aria-description="Shift time"></time
+              ></span>
+              <span class="divider"></span>
+              <span id="cleared"></span><span id="score"></span>
+              <div id="progress" aria-hidden="true"></div>
+            </div>
+            <div class="shortcuts">
+              <button
+                class="text-button"
+                id="undo"
+                aria-description="Undo last move"
+                aria-label="Undo last move"
+                disabled
+              >
+                <span data-icon="undo"></span><span class="optional">Undo</span>
+              </button>
+              <button class="text-button" id="timetable" aria-haspopup="dialog">
+                <span data-icon="list"></span>Timetable
+              </button>
+            </div>
+          </div>
+          <div class="commands">
+            <button class="service" id="service1"></button>
+            <button class="service" id="service2"></button>
+            <div class="actions">
+              <button id="dispatch" class="primary">
+                <span data-icon="signal"></span><span id="dispatch-label">Clear signal</span>
+              </button>
+              <button id="wait" class="secondary">
+                <span data-icon="wait"></span><span id="wait-label">Wait 1 min</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="sr" id="incident-alert" aria-live="polite"></div>
+      <div class="sr" id="announcement" aria-live="polite"></div>
+    </main>
+    <div id="hint" aria-hidden="true" hidden></div>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-top">
+        <h2 id="dialog-title"></h2>
+        <button class="tool" id="close" aria-label="Close" data-icon="close"></button>
+      </div>
+      <div class="contents" id="contents"></div>
+    </dialog>
+  </body>
+</html>

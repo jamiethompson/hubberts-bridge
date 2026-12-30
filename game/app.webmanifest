@@ -1,0 +1,11 @@
+{
+  "name":"Hubberts Bridge",
+  "short_name":"Hubberts Bridge",
+  "description":"Work the gates and signals on the Poacher Line in Lincolnshire.",
+  "display":"standalone",
+  "start_url":"./",
+  "scope":"./",
+  "background_color":"#162331",
+  "theme_color":"#162331",
+  "icons":[{"src":"./icon.png","sizes":"512x512","type":"image/png"}]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "hubberts-bridge",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test test-*.mjs",
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "check": "npm test && npm run build && npm run validate",
+    "check:scenery": "node scripts/validate-scenery.mjs",
+    "build:scenery": "node draw-scenery.mjs && npm run check:scenery"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100"
+  }
+}

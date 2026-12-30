@@ -1,0 +1,12 @@
+dist/
+*.tar.gz
+*.zip
+*.bundle
+.env
+.env.*
+!.env.example
+
+node_modules/
+.DS_Store
+.venv/
+__pycache__/
