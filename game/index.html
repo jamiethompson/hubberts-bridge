@@ -34,6 +34,8 @@
           <span class="local-time" id="local"></span>
         </button>
         <span class="divider"></span>
+        <button id="radio-toggle" class="tool" aria-label="Radio" aria-description="Radio (R)"
+          aria-controls="radio" aria-expanded="false" aria-haspopup="dialog" data-icon="radio"></button>
         <button class="tool" id="help" aria-label="How to play" aria-description="How to play" data-icon="help"></button>
         <button
           class="tool"
@@ -43,6 +45,38 @@
           data-icon="settings"
         ></button>
       </div>
+      <section id="radio" role="dialog" aria-labelledby="radio-title" hidden>
+        <div class="radio-case">
+          <div class="radio-top">
+            <h2 id="radio-title">Radio</h2>
+            <span class="radio-ribs"></span>
+            <button class="tool" id="radio-hide" aria-label="Hide radio" data-icon="close"></button>
+          </div>
+          <div class="radio-face">
+            <div class="radio-speaker" aria-hidden="true"></div>
+            <div class="radio-display">
+              <div class="radio-readout" role="status" aria-atomic="true">
+                <div><b id="radio-channel"></b><span id="radio-state"></span><i aria-hidden="true"></i></div>
+                <strong id="radio-name"></strong>
+                <span id="radio-station"></span>
+              </div>
+              <input type="range" id="radio-dial" min="0" step="1" aria-label="Tune radio">
+            </div>
+          </div>
+          <div class="radio-controls">
+            <button id="radio-prev" data-icon="previous" aria-label="Previous station"></button>
+            <button id="radio-play" class="primary" aria-label="Play radio">
+              <span data-icon="play"></span><span data-icon="square" hidden></span><span id="radio-action"></span>
+            </button>
+            <button id="radio-next" data-icon="next" aria-label="Next station"></button>
+            <button class="tool" id="radio-mute" aria-label="Mute radio" aria-pressed="false">
+              <span data-icon="volume"></span><span data-icon="muted" hidden></span>
+            </button>
+            <input type="range" min="0" max="100" step="1" id="radio-volume" aria-label="Radio volume">
+          </div>
+          <div id="radio-presets" role="group" aria-label="Play a preset"></div>
+        </div>
+      </section>
     </header>
     <main>
       <section id="map" aria-label="Hubberts Bridge station">

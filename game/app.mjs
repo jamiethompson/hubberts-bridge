@@ -35,6 +35,7 @@ import { drawBus } from './local-bus.mjs';
 import { width, height } from './geometry.mjs';
 import { drawProfile } from './trains.mjs';
 import { icon } from './ui-icons.mjs';
+import { setupRadio } from './radio.mjs';
 import { gameClock, londonTime, makeWeather } from './weather.mjs';
 
 const get = (id) => document.getElementById(id);
@@ -80,6 +81,7 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusin',showHint);
 for(const event of ['focusout','pointerdown','keydown','resize','blur'])window.addEventListener(event,hideHint);
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
+const radio = setupRadio();
 
 function weatherIcon({ daylight, kind }) {
   const c = get('sky').getContext('2d');
@@ -648,6 +650,7 @@ function help() {
     <p>Leave <strong>Auto signals</strong> on to watch or switch it off to work the box. Use <strong>Next train</strong> to skip a quiet spell. Clear the signal early in the ten-minute approach. Alan and Keith have to get downstairs and swing the gates by hand. Allow extra time when Alan is working alone.</p>
     <p>Tap a train in the timetable to replay its approach. On-time scoring uses each train’s working departure or passing time. Replaying a train replaces its last result. Each date has its own score. This device remembers the previous 30 scored dates.</p>
     <p><strong>Short shifts</strong> are still available from the top left. These are turn-based puzzles with fictional schedules.</p>
+    <p>Tap the <strong>radio</strong> in the top bar or press R. A preset starts the stream. Drag the dial to change station. Hide the radio to keep listening while you play, or press <strong>Stop</strong> to disconnect.</p>
     <p>Beat your best <strong>on-time percentage</strong> for each shift. A late departure counts against your score, but you can always finish.</p>
     <p>Select a train and <strong>Clear signal</strong> by the time shown. A two-minute move at 10:00 leaves the box busy until 10:02. Check the <strong>Timetable</strong> for arrivals and deadlines.</p>
     <p>Tap the <strong>track status</strong> to watch the A1121 junction. Queues can spill onto the rails. Platform 1 departures and incoming Platform 2 trains need the gates shut.</p>
@@ -808,8 +811,10 @@ get('dispatch').onclick = () => {
 };
 get('timetable').onclick = timetable;
 document.addEventListener('keydown', (event) => {
-  if (dialog.open || busy || event.altKey || event.metaKey || event.ctrlKey || event.repeat) return;
+  if (dialog.open || event.altKey || event.metaKey || event.ctrlKey || event.repeat) return;
   const key = event.key.toLowerCase();
+  if (key === 'r') return radio.toggle();
+  if (busy || event.target.closest('#radio')) return;
   if(key==='enter' && !event.target.closest('button'))get('dispatch').click();
   else if(key==='w')get('wait').click();
   else if (key === '1' || key === '2') {

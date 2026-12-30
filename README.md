@@ -21,6 +21,14 @@ Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). The local server serves `
 - Open the shift selector at the top left for three turn-based puzzles. Each shift keeps your best percentage of trains on time.
 - Open **Village → Diary** to visit a particular moment. **Return** takes you back to your previous date and time. The [village guide](VILLAGE.md) lists events, example dates and sources.
 
+## Radio
+
+Click the radio in the top bar or press **R**. The default preset, [Birdsong.fm](https://www.birdsong.fm/), plays nature sounds and shows **Internet Radio** beneath its name. Other presets include [Story time](https://ebitradio.co.uk/stories) from Boston’s EB IT Radio, Endeavour FM, Lincs Sound, Magna Radio and BBC Radio Lincolnshire. Drag the dial or use the arrows to change station.
+
+The radio connects directly to the station over the internet when you start playback. It follows real time, even if you skip to the next train. Close the panel to keep listening or press **Stop** to disconnect. Your browser remembers the preset and volume. Sound stays off until you start it again.
+
+If your browser can’t play BBC Radio Lincolnshire’s HLS stream directly, the radio loads [hls.js](https://github.com/video-dev/hls.js) from jsDelivr when you tune in.
+
 ## Data and saved games
 
 The simulation runs in your browser. It saves shifts, preferences, imported timetable data and cached weather in local storage. The game requests updates from public sources for transport, weather, bank holidays and river conditions. If a source is unavailable, it can use bundled schedules, cached records and simulated conditions.

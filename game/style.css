@@ -240,6 +240,7 @@ button:disabled {
 
 header, .brand, .tools, .timing, .shortcuts, .status, .clock, .dialog-top { display: flex; align-items: center; }
 header {
+  position: relative;
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + 12px) max(var(--pad),env(safe-area-inset-right)) 12px max(var(--pad),env(safe-area-inset-left));
   box-shadow: inset 0 -1px #36495b, 0 1px #08131f;
@@ -783,3 +784,187 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
 #find-moment::placeholder { color:var(--muted); }
 .moments .choice[hidden], #nothing-found[hidden] {display:none;}
 .moments .choice span {min-width:0; overflow-wrap:anywhere;}
+
+/* A portable radio sits below the toolbar, above the map and its controls. */
+#radio-toggle svg { width: 24px; height: 24px; }
+#radio-toggle[aria-expanded=true] { --face: #2b4056; color: var(--accent); }
+#radio-toggle[data-state=live] { color: var(--green); }
+#radio-toggle[data-state=tuning] { color: var(--accent); }
+#radio-toggle[data-state=error] { color: #ff9589; }
+#radio {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: max(var(--pad),env(safe-area-inset-right));
+  width: min(358px, 100% - 2 * var(--pad));
+  max-height: calc(100dvh - 94px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #526c82 #162331;
+  filter: drop-shadow(0 4px 0 #071420a6);
+}
+.radio-case {
+  --case-pad: 14px;
+  background: #253a4d;
+  padding: 0 var(--case-pad) var(--case-pad);
+  border: 2px solid #0b1723;
+  clip-path: var(--steps);
+  box-shadow: inset 0 2px #63788b, inset 0 -3px #152638, inset 2px 0 #465d71, inset -2px 0 #364e64;
+}
+.radio-top, .radio-readout div {
+  display: flex;
+  align-items: center;
+}
+.radio-top h2 { font-size: 1rem; }
+.radio-top { gap: 14px; }
+.radio-ribs {
+  flex: 1;
+  height: 6px;
+  background: repeating-linear-gradient(#152638 0 2px,#42576c 2px 3px);
+}
+#radio-hide { margin-right: -8px; width: 38px; height: 40px; }
+#radio-hide svg { width: 16px; height: 16px; }
+.radio-face {
+  display: grid;
+  grid-template-columns: 26% 1fr;
+  gap: 12px;
+  align-items: stretch;
+}
+.radio-speaker {
+  background:
+    radial-gradient(closest-side,#0c18247a,transparent),
+    repeating-linear-gradient(to bottom,#1a2b3a 0 2px,transparent 2px 6px),
+    repeating-linear-gradient(90deg,#1a2b3a 0 2px,transparent 2px 6px),
+    repeating-linear-gradient(#0a131b 0 5px,#405669 5px 6px);
+  border: 4px solid #192a39;
+  outline: 2px solid #102030;
+  box-shadow: 0 4px #475e71;
+  margin: 2px;
+}
+.radio-display {
+  color: #402a17;
+  background: #efb957;
+  border: 3px solid #0e1c29;
+  box-shadow: inset 0 3px #c38a3a, inset 0 -2px #ffd281, 0 2px #52697c;
+  padding: 9px 10px 3px;
+}
+#radio[data-state=live] .radio-display { background: #ffcf70; }
+.radio-readout { line-height: 1.2; }
+.radio-readout div { font-size: .8rem; font-weight: 600; gap: 7px; }
+#radio-channel { padding: 1px 4px; color: #ffcf70; background: #49311e; }
+.radio-readout i {
+  margin-left: auto;
+  width: 22px;
+  height: 14px;
+  color: #402a1740;
+  background: currentColor;
+  clip-path: polygon(0 100%,0 75%,18% 75%,18% 100%,27% 100%,27% 50%,45% 50%,45% 100%,55% 100%,55% 25%,73% 25%,73% 100%,82% 100%,82% 0,100% 0,100% 100%);
+}
+#radio[data-state=live] .radio-readout i { color: #49311e; }
+#radio-name { display: block; font-size: 1.3rem; margin: 3px 0 1px; }
+#radio-station { display: block; font-size: .85rem; }
+#radio input {
+  margin: 0;
+  display: block;
+  cursor: pointer;
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  touch-action: pan-y;
+}
+#radio-dial {
+  height: 26px;
+  background:
+    repeating-linear-gradient(90deg,#775127 0 2px,transparent 2px 24px) left 7px / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg,#91612d 0 2px,transparent 2px 6px) left 12px / 100% 7px no-repeat;
+  --w: 5px;
+  --thumb: #af301b;
+  --shine: #ec5c32;
+}
+#radio-dial:focus-visible { outline: 2px solid #623e17; outline-offset: 0; }
+.radio-controls {
+  margin: 13px 0 9px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 40px 94px 40px 38px 1fr;
+  gap: 5px;
+}
+.radio-controls button { height: 40px; }
+#radio-play { min-height: 40px; font-size: .94rem; padding-inline: 4px; gap: 4px; }
+.radio-controls svg { width: 20px; height: 20px; }
+#radio-mute { width: 100%; }
+#radio-mute svg { width: 24px; height: 24px; }
+#radio-volume {
+  height: 36px;
+  --w: 12px;
+  --thumb: #d8e5ec;
+  --shine: white;
+  background: linear-gradient(to right,var(--green) 0 var(--level),#101f2f var(--level)) center / 100% 6px no-repeat;
+}
+#radio-mute[aria-pressed=true] + #radio-volume { --green: #61778d; }
+#radio input::-webkit-slider-thumb {
+  appearance: none;
+  border: none;
+  border-radius: 0;
+  width: var(--w);
+  height: 18px;
+  background: var(--thumb);
+  box-shadow: inset 0 2px var(--shine), 0 2px #19273880;
+}
+#radio input::-moz-range-thumb {
+  border: 0;
+  border-radius: 0;
+  width: var(--w);
+  height: 18px;
+  background: var(--thumb);
+  box-shadow: inset 0 2px var(--shine), 0 2px #19273880;
+}
+#radio-presets { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+#radio-presets button {
+  min-height: 36px;
+  --face: #344c63;
+  --rim: #516b82;
+  --lift: 2px;
+  font-size: .84rem;
+}
+#radio-presets button[aria-pressed=true] {
+  color: var(--accent);
+  --rim: #0f1f2f;
+  --face: #172a3c;
+  --shine: #0f1f2f;
+  --foot: var(--accent);
+}
+@media (max-width:435px) {
+  .tools .tool { width: 36px; }
+  .brand { gap: 4px; }
+  h1 { font-size: 1rem; }
+  #weather { padding-inline: 4px; }
+  .radio-case { --case-pad: 10px; }
+  .radio-controls { grid-template-columns: 36px 82px 36px 34px 1fr; gap: 4px; }
+}
+@media (max-width:380px) {
+  .brand img { width: 28px; height: 28px; }
+  #weather { padding-inline: 2px; gap: 2px; }
+}
+@media (max-width:365px) {
+  .brand img { display: none; }
+  #radio-presets button { font-size: .77rem; }
+  #radio-station { font-size: .8rem; }
+}
+@media (max-width:340px) {
+  h1 { font-size: .92rem; }
+  .tools .tool { width: 33px; }
+  .radio-controls { grid-template-columns: 34px 78px 34px 32px 1fr; }
+}
+@media (max-width:310px) {
+  h1 { font-size: .83rem; }
+}
+@media (max-height:350px) {
+  #radio { max-height: calc(100dvh - 64px); }
+  #radio-hide { height: 32px; }
+  .radio-controls { margin-block: 6px; }
+  .radio-case { padding-bottom: 9px; }
+}
