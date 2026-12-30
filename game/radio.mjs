@@ -1,3 +1,5 @@
+import {tuningHiss} from './radio-static.mjs';
+
 // Boston's EB IT Radio publishes a Story time feed. https://ebitradio.co.uk/stories
 // Birdsong.fm is a UK nature station. https://www.birdsong.fm/
 export const stations = [
@@ -13,18 +15,23 @@ const importHls = () => import('https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/h
 const key = 'hubberts-bridge:radio';
 const defaultVolume = 40;
 const validVolume = n => Number.isInteger(n) && n >= 0 && n <= 100;
-export function createRadio(render, {makeAudio = () => new Audio(), storage, loadHls = importHls} = {}) {
+export function createRadio(render, {makeAudio = () => new Audio(), storage, loadHls = importHls, setHiss = tuningHiss()} = {}) {
   let saved;
   try { saved = JSON.parse(storage?.getItem(key)); } catch {}
   let index = Math.max(0, stations.findIndex(s => s.id === saved?.station));
   let volume = validVolume(saved?.volume) ? saved.volume : defaultVolume;
   let state = 'ready', muted = false, audio, timer, hls;
+  // With no signal the stream is released, but the receiver is still on.
+  const powered = () => state !== 'ready';
 
   function save() {
     try { storage?.setItem(key, JSON.stringify({station:stations[index].id, volume})); } catch {}
   }
   function update() {
-    render({index, state, volume, muted:muted || volume === 0, active:!!audio});
+    const silent = muted || volume === 0;
+    const staticOn = state === 'tuning' || state === 'error';
+    setHiss(staticOn && !silent ? volume / 100 : 0, state === 'live' && !silent);
+    render({index, state, volume, muted:silent, active:powered()});
   }
   // Drop the connection on stop. A paused internet radio can keep downloading
   // and resume minutes behind the station.
@@ -102,10 +109,10 @@ export function createRadio(render, {makeAudio = () => new Audio(), storage, loa
       await stream.play();
     } catch { failed(); }
   }
-  function tune(next, start = !!audio) {
+  function tune(next, start = powered()) {
     const target = (next + stations.length) % stations.length;
     if (!stations[target]) return;
-    if (index === target && audio) return;
+    if (index === target && audio && start) return;
     index = target;
     save();
     if (start) play();
@@ -126,16 +133,54 @@ export function createRadio(render, {makeAudio = () => new Audio(), storage, loa
     update();
   }
   update();
-  return {stop, toggle:() => audio ? stop() : play(), tune, step:delta => tune(index + delta), setVolume, mute};
+  return {stop, toggle:() => powered() ? stop() : play(), tune, step:delta => tune(index + delta), setVolume, mute};
 }
 
-export function setupRadio() {
+// Leave the beginning readable, step across the excess in whole pixels,
+// then hold the end before returning to the start like a DAB display.
+export function displayScroll(overflow) {
+  if (overflow <= 0) return null;
+  // Leave a few pixels after the last letter. The DOM rounds both widths
+  // to integers, so an exact-width move can leave the ellipsis in place.
+  const pixels = overflow + 5;
+  const start = 4000;
+  const end = start + Math.max(1000, pixels * 55);
+  const duration = end + 2000;
+  const last = '-' + pixels + 'px';
+  return {
+    frames:[
+      {textIndent:'0px'},
+      {textIndent:'0px', offset:start / duration, easing:'steps(' + pixels + ')'},
+      {textIndent:last, offset:end / duration},
+      {textIndent:last},
+    ],
+    duration,
+  };
+}
+
+export function setupRadio(options) {
   const get = name => document.getElementById('radio-' + name);
   const panel = document.getElementById('radio');
   const button = get('toggle'), dial = get('dial'), level = get('volume');
+  const lines = [get('name'), get('station')];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function fitDisplay() {
+    for (const line of lines) {
+      for (const animation of line.getAnimations()) animation.cancel();
+      if (panel.hidden || options.reduce || reduced.matches) continue;
+      const scroll = displayScroll(line.scrollWidth - line.clientWidth);
+      if (scroll) line.animate(scroll.frames, {duration:scroll.duration, iterations:Infinity});
+    }
+  }
+  const observer = new ResizeObserver(fitDisplay);
+  observer.observe(panel.querySelector('.radio-readout'));
+  reduced.addEventListener('change', fitDisplay);
+  document.fonts.ready.then(fitDisplay);
   const presets = stations.map(({name}, i) => {
     const preset = document.createElement('button');
-    preset.textContent = name;
+    const label = document.createElement('span');
+    label.textContent = name;
+    preset.append(label);
     preset.setAttribute('aria-label', 'Preset ' + (i + 1) + ' · ' + name);
     preset.onclick = () => player.tune(i, true);
     get('presets').append(preset);
@@ -153,6 +198,7 @@ export function setupRadio() {
       get('name').textContent = name;
       get('station').textContent = station;
       get('channel').textContent = 'P' + (index + 1);
+      fitDisplay();
     }
     if (get('state').textContent !== label) get('state').textContent = label;
     dial.value = index;
@@ -165,7 +211,7 @@ export function setupRadio() {
     panel.querySelector('[data-icon=muted]').hidden = !muted;
     panel.querySelector('[data-icon=play]').hidden = active;
     panel.querySelector('[data-icon=square]').hidden = !active;
-    const action = active ? 'Stop' : state === 'error' ? 'Retry' : 'Play';
+    const action = active ? 'Stop' : 'Play';
     get('action').textContent = action;
     get('play').setAttribute('aria-label', action + ' ' + name);
     presets.forEach((preset, i) => preset.setAttribute('aria-pressed', i === index));

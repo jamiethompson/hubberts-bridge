@@ -86,7 +86,6 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusin',showHint);
 for(const event of ['focusout','pointerdown','keydown','resize','blur'])window.addEventListener(event,hideHint);
 document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)));
-const radio = setupRadio();
 
 function weatherIcon({ daylight, kind }) {
   const c = get('sky').getContext('2d');
@@ -175,6 +174,7 @@ const options = {
   reduce: previous.reduce ?? matchMedia('(prefers-reduced-motion: reduce)').matches,
   lighting: ['day', 'night'].includes(previous.lighting) ? previous.lighting : 'live',
 };
+const radio = setupRadio(options);
 // Old successful shifts were necessarily perfect. Finished shifts now keep
 // their top on-time percentage even when replayed or undone.
 const best = shifts.map((_, i) => {
@@ -692,7 +692,7 @@ function help() {
     <p>Tap a train in the timetable to replay its approach. On-time scoring uses each train’s working departure or passing time. Replaying a train replaces its last result. Each date has its own score. This device remembers the previous 30 scored dates.</p>
     <p><strong>Short shifts</strong> are still available from the top left. These are turn-based puzzles with fictional schedules.</p>
     <p>Drag the map to pan. Double-click or pinch to switch between normal size and 2×.</p>
-    <p>Tap the <strong>radio</strong> in the top bar or press R. A preset starts the stream. Drag the dial to change station. Hide the radio to keep listening while you play, or press <strong>Stop</strong> to disconnect.</p>
+    <p>Tap the <strong>radio</strong> in the top bar or press R. Pick a preset or drag the dial to change station. If you hear static and see <strong>No signal</strong>, tap the preset to retry. Hide the radio to keep listening or press <strong>Stop</strong> to disconnect.</p>
     <p>Beat your best <strong>on-time percentage</strong> for each shift. A late departure counts against your score, but you can always finish.</p>
     <p>Select a train and <strong>Clear signal</strong> by the time shown. A two-minute move at 10:00 leaves the box busy until 10:02. Check the <strong>Timetable</strong> for arrivals and deadlines.</p>
     <p>Tap the <strong>track status</strong> to watch the A1121 junction. Queues can spill onto the rails. Platform 1 departures and incoming Platform 2 trains need the gates shut.</p>

@@ -34,6 +34,8 @@ Click the radio in the top bar or press **R**. The default preset, [Birdsong.fm]
 
 The radio connects directly to the station over the internet when you start playback. It follows real time, even if you skip to the next train. Close the panel to keep listening or press **Stop** to disconnect. Your browser remembers the preset and volume. Sound stays off until you start it again.
 
+You’ll hear soft static while the radio tunes in. If the display says **No signal**, the static continues. Tap the same preset to retry, choose another station or press **Stop**.
+
 If your browser can’t play BBC Radio Lincolnshire’s HLS stream directly, the radio loads [hls.js](https://github.com/video-dev/hls.js) from jsDelivr when you tune in.
 
 ## Data and saved games

@@ -1,8 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRadio, stations} from './game/radio.mjs';
+import {createRadio, displayScroll, stations} from './game/radio.mjs';
+import {tuningHiss} from './game/radio-static.mjs';
 
-function setup(storage, {nativeHls = true, loadHls} = {}) {
+test('The display scrolls only overflowing text and pauses at both ends', () => {
+  assert.equal(displayScroll(0), null);
+  assert.equal(displayScroll(-10), null);
+  const {frames, duration} = displayScroll(43);
+  const [first, start, end, last] = frames;
+  assert.equal(first.textIndent, '0px');
+  assert.equal(start.textIndent, first.textIndent);
+  assert.ok(start.offset * duration >= 3000);
+  const distance = -parseInt(end.textIndent, 10);
+  assert.ok(distance > 43);
+  assert.equal(start.easing, 'steps(' + distance + ')');
+  assert.equal(end.textIndent, last.textIndent);
+  assert.ok((1 - end.offset) * duration >= 1500);
+});
+
+function setup(storage, {nativeHls = true, loadHls, setHiss} = {}) {
   const streams = [];
   let view;
   function makeAudio() {
@@ -18,7 +34,7 @@ function setup(storage, {nativeHls = true, loadHls} = {}) {
     streams.push(stream);
     return stream;
   }
-  const radio = createRadio(state => { view = state; }, {makeAudio, storage, loadHls});
+  const radio = createRadio(state => { view = state; }, {makeAudio, storage, loadHls, setHiss});
   return {radio, streams, get view() { return view; }};
 }
 
@@ -131,7 +147,7 @@ test('A late play rejection or error cannot silence the new station or restart a
   assert(!session.view.active);
 });
 
-test('Initial connection and rebuffering time out. Playing clears the timeout and retry starts fresh', t => {
+test('No signal keeps the receiver on. Selecting the same preset retries and Stop powers off', t => {
   t.mock.timers.enable({apis:['setTimeout']});
   const session = setup();
   const {radio, streams} = session;
@@ -140,7 +156,8 @@ test('Initial connection and rebuffering time out. Playing clears the timeout an
   t.mock.timers.tick(16000);
   assert.equal(session.view.state, 'error');
   assert(streams[0].released);
-  radio.toggle();
+  assert.ok(session.view.active);
+  radio.tune(session.view.index,true);
   streams[1].onplaying();
   t.mock.timers.tick(16000);
   assert.equal(session.view.state, 'live');
@@ -149,9 +166,94 @@ test('Initial connection and rebuffering time out. Playing clears the timeout an
   assert(streams[1].released);
   assert.equal(session.view.state, 'error');
   radio.toggle();
+  assert.equal(session.view.state, 'ready');
+  assert.equal(streams.length,2);
+  radio.toggle();
   streams[2].onerror();
   assert.equal(session.view.state, 'error');
   assert(streams[2].released);
+});
+
+test('Only the current station can fade the hiss. Failed loads retain it until Stop',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const levels=[];
+  const session=setup(null,{setHiss:(level,fade)=>levels.push([level,fade])});
+  const {radio,streams}=session;
+  radio.toggle();
+  assert.deepEqual(levels.at(-1),[.4,false]);
+  radio.setVolume(27);
+  assert.deepEqual(levels.at(-1),[.27,false]);
+  radio.mute();
+  assert.deepEqual(levels.at(-1),[0,false]);
+  radio.step(1);
+  assert.deepEqual(levels.at(-1),[0,false]);
+  radio.mute();
+  radio.step(1);
+  streams[0].onplaying();
+  streams[1].reject(new Error('replaced'));
+  await Promise.resolve();
+  assert.deepEqual(levels.at(-1),[.27,false]);
+  streams[2].onplaying();
+  assert.deepEqual(levels.at(-1),[0,true]);
+  streams[2].onwaiting();
+  assert.deepEqual(levels.at(-1),[.27,false]);
+  t.mock.timers.tick(16000);
+  assert.equal(session.view.state,'error');
+  assert.deepEqual(levels.at(-1),[.27,false]);
+  radio.setVolume(0);
+  assert.deepEqual(levels.at(-1),[0,false]);
+  radio.setVolume(45);
+  assert.deepEqual(levels.at(-1),[.45,false]);
+  radio.step(1);
+  streams[3].onerror();
+  assert.deepEqual(levels.at(-1),[.45,false]);
+  radio.toggle();
+  assert.deepEqual(levels.at(-1),[0,false]);
+  radio.toggle();
+  radio.tune(session.view.index,false);
+  streams[4].onplaying();
+  assert.deepEqual(levels.at(-1),[0,false]);
+});
+
+test('The receiver reuses one static loop and retuning cancels an unfinished fade',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  let starts=0,suspends=0,level;
+  const connect=next=>next;
+  class Context {
+    sampleRate=8000;
+    currentTime=0;
+    createBuffer(){return {getChannelData:()=>new Float32Array(128)};}
+    createBiquadFilter(){return {connect,frequency:{},Q:{}};}
+    createGain(){return {connect,gain:{
+      cancelScheduledValues(){},
+      setTargetAtTime(value){level=value;},
+      setValueAtTime(value){level=value;},
+    }};}
+    createBufferSource(){return {connect,start(){starts++;}};}
+    async suspend(){suspends++;}
+    async resume(){}
+  }
+  const hiss=tuningHiss(Context);
+  hiss(0);
+  assert.equal(starts,0);
+  hiss(1);
+  assert.ok(level>0&&level<1);
+  const max=level;
+  hiss(0,true);
+  assert.equal(level,0);
+  t.mock.timers.tick(40);
+  hiss(.5);
+  t.mock.timers.tick(200);
+  assert.equal(level,max/2);
+  assert.equal(suspends,0);
+  hiss(0,true);
+  t.mock.timers.tick(150);
+  assert.equal(suspends,1);
+  hiss(.3);
+  hiss(0);
+  assert.equal(level,0);
+  assert.equal(suspends,2);
+  assert.equal(starts,1);
 });
 
 test('Station and volume persist without autoplay. Mute follows tuning, and zero volume can be unmuted', () => {

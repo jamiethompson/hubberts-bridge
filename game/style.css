@@ -832,7 +832,7 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
 .radio-case {
   --case-pad: 14px;
   background: #253a4d;
-  padding: 0 var(--case-pad) var(--case-pad);
+  padding: 0 var(--case-pad) 14px;
   border: 2px solid #0b1723;
   clip-path: var(--steps);
   box-shadow: inset 0 2px #63788b, inset 0 -3px #152638, inset 2px 0 #465d71, inset -2px 0 #364e64;
@@ -852,7 +852,8 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
 #radio-hide svg { width: 16px; height: 16px; }
 .radio-face {
   display: grid;
-  grid-template-columns: 26% 1fr;
+  grid-template-columns: 26% minmax(0,1fr);
+  grid-template-rows: 108px;
   gap: 12px;
   align-items: stretch;
 }
@@ -875,7 +876,18 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
   padding: 9px 10px 3px;
 }
 #radio[data-state=live] .radio-display { background: #ffcf70; }
-.radio-readout { line-height: 1.2; }
+.radio-readout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: 18px 28px 18px;
+  align-items: center;
+  line-height: 1.2;
+}
+.radio-readout, #radio-presets button { white-space: nowrap; }
+#radio-name, #radio-station, #radio-state, #radio-presets button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .radio-readout div { font-size: .8rem; font-weight: 600; gap: 7px; }
 #radio-channel { padding: 1px 4px; color: #ffcf70; background: #49311e; }
 .radio-readout i {
@@ -887,7 +899,7 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
   clip-path: polygon(0 100%,0 75%,18% 75%,18% 100%,27% 100%,27% 50%,45% 50%,45% 100%,55% 100%,55% 25%,73% 25%,73% 100%,82% 100%,82% 0,100% 0,100% 100%);
 }
 #radio[data-state=live] .radio-readout i { color: #49311e; }
-#radio-name { display: block; font-size: 1.3rem; margin: 3px 0 1px; }
+#radio-name { font-size: 1.3rem; }
 #radio-station { display: block; font-size: .85rem; }
 #radio input {
   margin: 0;
@@ -948,9 +960,10 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
   background: var(--thumb);
   box-shadow: inset 0 2px var(--shine), 0 2px #19273880;
 }
-#radio-presets { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+#radio-presets { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
 #radio-presets button {
-  min-height: 36px;
+  height: 36px;
+  padding-inline: 5px;
   --face: #344c63;
   --rim: #516b82;
   --lift: 2px;
