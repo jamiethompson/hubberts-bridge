@@ -21,6 +21,12 @@ Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). The local server serves `
 - Open the shift selector at the top left for three turn-based puzzles. Each shift keeps your best percentage of trains on time.
 - Open **Village → Diary** to visit a particular moment. **Return** takes you back to your previous date and time. The [village guide](VILLAGE.md) lists events, example dates and sources.
 
+## Wind, sound and rare visits
+
+Tap the weather for wind direction, speed and gusts. Watch the flags at Boston West or a tee shot in a crosswind. Turn on **Settings → Live countryside** to hear woodland sounds blend with underwater sounds near the South Forty Foot Drain. The two live microphones have a separate volume control.
+
+New Commons divisions can bring travellers to Boardsides. A new Lords division starts a fictional Lancaster flyover, even in winter. Search **Village → Diary** for **Travellers** or **Lancaster** to replay the latest visit or see an ordinary one. The [village guide](VILLAGE.md) explains timing and sources.
+
 ## Radio
 
 Click the radio in the top bar or press **R**. The default preset, [Birdsong.fm](https://www.birdsong.fm/), plays nature sounds and shows **Internet Radio** beneath its name. Other presets include [Story time](https://ebitradio.co.uk/stories) from Boston’s EB IT Radio, Endeavour FM, Lincs Sound, Magna Radio and BBC Radio Lincolnshire. Drag the dial or use the arrows to change station.
@@ -31,7 +37,7 @@ If your browser can’t play BBC Radio Lincolnshire’s HLS stream directly, the
 
 ## Data and saved games
 
-The simulation runs in your browser. It saves shifts, preferences, imported timetable data and cached weather in local storage. The game requests updates from public sources for transport, weather, bank holidays and river conditions. If a source is unavailable, it can use bundled schedules, cached records and simulated conditions.
+The simulation runs in your browser. It saves shifts, preferences, imported timetable data, recent visits and cached weather in local storage. The game requests updates from public sources for transport, weather, bank holidays, river conditions and parliamentary divisions. If a source is unavailable, it can use bundled schedules, cached records and simulated conditions.
 
 The village clock follows UK local time. Published timetables and local records inform the simulation. Delays, individual journeys and many village events are fictional. Check **Timetable → Data sources** and **Village → Village data** for coverage and sources.
 

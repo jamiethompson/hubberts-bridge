@@ -55,8 +55,7 @@ export function golf(t,drawHotelDrive){
     pool(u,v,3,1,'#48572f');
     line([u,v],[u,v,17],'#354443',2);
     line([u,v,1],[u,v,17],'#fff6d5');
-    const [x,y]=position(u,v,18);
-    for(let k=0;k<9;k++)dot(x+k,y+(k>4?1:0),k%5===4?'#e2a411':'#ffda36',1,6-Math.floor(k/4));
+    // Only the pole is fixed. The cloth is drawn downwind in wind.mjs.
   }
   const ponds=[];
   // Preserve the number and variation of trees on each belt. Pull trunks

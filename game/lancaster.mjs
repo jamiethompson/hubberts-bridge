@@ -31,14 +31,16 @@ export function nextFlypast(iso,minute=0){
 }
 
 let date,slot;
-function transit(village){
+export function transit(village){
   if(date!==village.iso){
     date=village.iso;
     slot=flypast(date);
   }
-  if(!slot||Math.abs(village.minute-slot.minute)>10)return null;
-  const direction=slot.direction==='to Coningsby'?-1:1;
-  const distance=direction*(village.minute-slot.minute)*116;
+  // A fictional Westminster pass is independent of PA474's ordinary season.
+  const active=village.visits?.flight(village.iso,village.minute)??slot;
+  if(!active||Math.abs(village.minute-active.minute)>10)return null;
+  const direction=active.direction==='to Coningsby'?-1:1;
+  const distance=direction*(village.minute-active.minute)*116;
   return {direction,u:-126+distance*.275,v:distance*.9615};
 }
 

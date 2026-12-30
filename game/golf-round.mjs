@@ -1,4 +1,5 @@
 import {holes,homeward,route,clamp,distance,vector,plus,between,wet} from './golf-layout.mjs';
+import {shotWind} from './wind.mjs';
 import {villageSun} from './weather.mjs';
 
 // One village minute is one second of play. Tweak the walk and preparation
@@ -23,7 +24,7 @@ export function conditions(iso,weather={}){
   const {rise:dawn,set:dusk}=villageSun(iso);
   const rain=weather.kind==='snow'||weather.kind==='storm'?1:
     weather.kind==='fog'?.55:clamp(weather.intensity||0);
-  return {rain,wind:Math.max(0,Math.min(75,Math.round(weather.wind||0))),dawn,dusk};
+  return {rain,direction:weather.direction,gust:weather.gust,wind:Math.max(0,Math.min(75,Math.round(weather.wind||0))),dawn,dusk};
 }
 const lie=(p,t,surface)=>({p,t,surface});
 const cup=h=>lie(h.pin,1,'cup');
@@ -50,7 +51,10 @@ function strike(h,from,player,rng,weather){
     return lie([-191,-678+rng()*84],0,'carPark');
   const left=(1-from.t)*h.yards;
   const lieLoss=from.surface==='rough'?.73:1;
-  const carry=(player.carry+9-error*49)*(1-rain*.1-wind*.004)*(.9+rng()*.21)*lieLoss;
+  const course=vector(h.at(from.t),h.at(from.t+.07));
+  const {tail,cross}=shotWind(weather,...course,h.n*13+player.id+from.t*10);
+  const factor=Number.isFinite(weather.direction)?Math.max(-.3,Math.min(.18,tail*.004)):-wind*.004;
+  const carry=(player.carry+9-error*49)*(1-rain*.1+factor)*(.9+rng()*.21)*lieLoss;
   if(left<=carry*1.03){
     if(rng()<.055+hazard*.119){
       const trap=h.traps[Math.floor(rng()*h.traps.length)];
@@ -67,7 +71,7 @@ function strike(h,from,player,rng,weather){
     const [f,side]=hedges[h.n];
     return lie(h.at(f,side),f,'hedge');
   }
-  const deviation=(rng()-.5)*(11+31*hazard);
+  const deviation=(rng()-.5)*(11+31*hazard)+Math.max(-14,Math.min(14,cross*.33));
   const target=h.at(t,deviation);
   return lie(wet(target)?h.at(t):target,t,Math.abs(deviation)>13?'rough':'fairway');
 }

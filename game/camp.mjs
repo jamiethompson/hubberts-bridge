@@ -15,7 +15,11 @@ export function campDay(iso) {
   const block=Math.floor(n/141);
   const seed=Math.imul(block,0x9e3779b1)>>>0;
   const age=n-block*141-8-(seed>>>8)%92;
-  const days=3+(seed>>>16)%7;
+  return visitDay(iso,age,seed);
+}
+export const campDuration=seed=>3+(seed>>>16)%7;
+function visitDay(iso,age,seed){
+  const days=campDuration(seed);
   const litter=seed%3===0;
   if(age<0||age>days+3)return null;
   const phase=age===0?'arrival':age<days?'stay':age===days?'departure':
@@ -28,8 +32,18 @@ export function campDay(iso) {
   return {age,days,litter,phase,fire,ash,visit:age===1||age===5&&days>5,
     objections:age===2||age===6&&days>6};
 }
+// A special visit opens the gate now. The second outfit follows later,
+// then all daily routines use the ordinary clock, including across midnight.
+export function currentCamp(village){
+  const {iso,minute}=village;
+  const extra=village.visits?.camp(iso);
+  if(!extra)return campDay(iso);
+  if(!extra.age&&minute<extra.minute)return null;
+  const visit=visitDay(iso,extra.age,extra.seed);
+  return {...visit,first:extra.minute+3};
+}
 export function bonfire(village,light) {
-  const start=campDay(village.iso)?.fire;
+  const start=currentCamp(village)?.fire;
   return start!=null&&light<.48&&village.minute>=start&&village.minute<start+83;
 }
 
@@ -134,11 +148,12 @@ function van(ctx,u,v,du,dv,model,light,t,reduced,moving) {
 }
 
 export function drawCamp(ctx,village,light,t,reduced) {
-  const visit=campDay(village.iso);
+  const visit=currentCamp(village);
   if(!visit)return;
   const {age,days,litter,visit:police,objections}=visit;
   const m=village.minute,now=age*day+m,last=days*day;
-  if(now<530)return;
+  const first=visit.first??562;
+  if(now<(visit.first==null?530:first-3))return;
   // The roof and the hedge are closer to the camera than every pitch.
   // Clip tyre tracks, vans and firelight to the same pixel silhouette.
   const {e,f}=ctx.getTransform();
@@ -160,9 +175,10 @@ export function drawCamp(ctx,village,light,t,reduced) {
     add(u,v,()=>drawCrew(ctx,role,[u,v,du,0],light,t,action,reduced));
   }
   // Grass worn to earth in two parallel strips, then slowly growing over.
-  const wear=clamp((now-550)/(day*3))*(1-clamp((now-last-900)/(day*3)));
+  const wear=clamp((now-first+12)/(day*3))*(1-clamp((now-last-900)/(day*3)));
   const groundAlpha=ctx.globalAlpha;
-  for(const [i,[u,v,arrive,leave,model]] of pitches.entries()) {
+  for(const [i,[u,v,booked,leave,model]] of pitches.entries()) {
+    const arrive=i===0?first:Math.max(booked,first+110*i);
     if(now<arrive)continue;
     const remaining=last+leave-now;
     const f=smooth(Math.min(now-arrive,remaining)/24);
@@ -195,7 +211,7 @@ export function drawCamp(ctx,village,light,t,reduced) {
   }
 
   // Swing the timber access gate inwards, then close it behind the last van.
-  const opening=smooth((now-532)/20)*(1-smooth((now-last-917)/18));
+  const opening=(visit.first==null?smooth((now-532)/20):smooth((now-first+3)/3))*(1-smooth((now-last-917)/18));
   const gate=[172+28*Math.cos(opening*Math.PI/2),-137-28*Math.sin(opening*Math.PI/2)];
   add(172,-137,()=>{
     for(const u of [172,200])line(ctx,[u,-137,0],[u,-137,8],'#78502f',2);

@@ -128,3 +128,16 @@ test('Both diary views resolve to a real booking or swing even after closing tim
   assert.ok(groupFrame(g,round.minute));
   assert.ok(club.frame(practice.preview).some(a=>a.range&&a.action==='swing'));
 });
+
+test('Direction and gust changes affect later bookings and preserve the first tee shot',()=>{
+  const club=makeClub(null,()=>{});
+  const weather={...fine,wind:12,direction:90,gust:20};
+  const first=club.update({iso,minute:490},weather).groups[0];
+  club.update({iso,minute:491},{...weather,direction:270});
+  const after=club.update({iso,minute:492},{...weather,direction:270,gust:29});
+  assert.deepEqual(after.changes.map(c=>[c.weather.direction,c.weather.gust]),[[90,20],[270,20],[270,29]]);
+  const shots=group=>group.steps.filter(step=>step.kind==='shot').map(step=>step.shot);
+  assert.ok(shots(first).length);
+  assert.deepEqual(shots(after.groups[0]),shots(first));
+  assert.ok(after.groups.some(g=>g.weather.direction===270&&g.weather.gust===29));
+});

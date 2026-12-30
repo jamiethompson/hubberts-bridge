@@ -1,6 +1,7 @@
 // Published range hours, twenty covered bays, no golf bags in the bays.
 // https://www.awayresorts.co.uk/parks/lincolnshire/appletree/things-to-do/golf/
 // Visitors, shots, weather cut-offs and the maintenance rota are fictional.
+import {shotWind} from './wind.mjs';
 import {position} from './geometry.mjs';
 import {rangeOpen,rangePoint} from './park.mjs';
 
@@ -76,7 +77,8 @@ function rota(iso){
   return cached;
 }
 
-function visit(actors,session,minute,wind){
+function visit(actors,session,minute,weather){
+  const {wind=0}=weather;
   const {a,player,start,end,strikes}=session;
   const entry=minute-start,exit=end-minute;
   const step=Math.min(entry,exit);
@@ -104,8 +106,12 @@ function visit(actors,session,minute,wind){
   const air=clamp(age/flight,0,1);
   const roll=clamp((age-flight)/.75,0,1);
   const along=air*.92+.08*roll*(2-roll);
-  const lateral=a+(side-a)*along+clamp(wind,0,35)*.24*drift*air*air;
-  const point=rangePoint(lateral,depth+(b-depth)*along);
+  const {tail,cross}=shotWind(weather,...forward,t);
+  // A chip only spends a fraction of a drive in the air. Keep its
+  // downrange speed positive and all shots inside the practice nets.
+  const exposure=air*air*Math.min(1,(b-depth)/60);
+  const lateral=clamp(a+(side-a)*along+clamp(wind*.24*drift+cross*.22,-12,12)*exposure,1,119);
+  const point=rangePoint(lateral,depth+(b-depth)*along+clamp(tail*.32,-14,12)*exposure);
   const bounce=clamp(roll*2.5,0,1);
   const z=4*air*(1-air)*(6+b*.106)+4*bounce*(1-bounce)*2;
   actors.push({kind:'ball',pose:[...point,...forward],z,player,range:true});
@@ -153,7 +159,8 @@ function mow(holes,day,minute,dawn,dusk,firstTee){
   return machine(pose);
 }
 
-export function practiceFrame(iso,minute,{rain=0,wind=0,dawn=360,dusk=1200},holes,firstTee=1440){
+export function practiceFrame(iso,minute,conditions,holes,firstTee=1440){
+  const {rain=0,wind=0,dawn=360,dusk=1200}=conditions;
   const actors=[];
   const practice=rangeOpen({iso,minute})&&wind<40;
   if(!practice&&minute>=Math.min(505,firstTee-5))return actors;
@@ -166,7 +173,7 @@ export function practiceFrame(iso,minute,{rain=0,wind=0,dawn=360,dusk=1200},hole
     const weather=.25*rain+Math.max(0,wind-14)*.009;
     for(const lane of slots){
       const session=lane.find(s=>minute>=s.start&&minute<s.end);
-      if(session&&session.threshold+weather<0)visit(actors,session,minute,wind);
+      if(session&&session.threshold+weather<0)visit(actors,session,minute,conditions);
     }
   }
   return actors;

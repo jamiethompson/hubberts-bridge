@@ -29,5 +29,7 @@ export function seasonalHour(iso,hour){
   let code=cloud<12?0:cloud<40?1:cloud<80?2:3;
   if(rain>0)code=temp<=1?71:rain<.4?51:rain<1?61:63;
   else if(wind<6&&afternoon<-.2&&damp>.49)code=45;
-  return {temperature_2m:temp,wind_speed_10m:wind,weather_code:code,cloud_cover:cloud,precipitation:rain};
+  return {temperature_2m:temp,wind_speed_10m:wind,
+    wind_direction_10m:Math.round(360*drift(t,26,3600000))%360,
+    wind_gusts_10m:tenth(wind*(1.15+.7*squall)),weather_code:code,cloud_cover:cloud,precipitation:rain};
 }

@@ -1,3 +1,5 @@
+import {drawLancaster,nextFlypast} from './lancaster.mjs';
+import {campDay,drawCamp} from './camp.mjs';
 import {nextCoaches,coach,replacementPlan} from './replacements.mjs';
 import {drawReplacement} from './replacement-art.mjs';
 import {nextChips,drawChips} from './chips.mjs';
@@ -156,6 +158,14 @@ export function diaryItems(village,schedules,reduced=false,golf=[]){
   const wheat=iso>nextSummer?(Number(iso.slice(0,4))+1)+'-08-06':nextSummer;
   const combine=farmDay(wheat);
   if(work?.value.kind!=='combine'&&wheat<'2100')add('Wheat harvest','Summer · Simulated harvest date','farm',wheat,combine.time,combine.at);
+  const flight=village.visits?.latest('Lords');
+  const pass=flight??nextFlypast(iso,minute);
+  if(pass)add('Lancaster flyover',flight?'Lords division · Simulated':'Over the crossing · Simulated',
+    'lancaster',pass.iso,flight?pass.minute:pass.minute-6,[-126,0,82,1],{visits:village.visits});
+  const extra=village.visits?.latest('Commons');
+  const stop=extra??find(iso,d=>campDay(d)?.phase==='arrival',245);
+  if(stop)add('Travellers at Boardsides',extra?'Commons division · Simulated':'The first caravan · Simulated','camp',stop.iso,extra?.minute??560,
+    [172,-201,8,1],{visits:village.visits});
   return entries.filter(item=>validDate(item.iso));
 }
 
@@ -173,6 +183,18 @@ export function activity(village){
 export function thumbnail(canvas,item,scene,residents){
   const {kind,iso,minute,at}=item;
   const [u,v]=at;
+  if(kind==='lancaster'||kind==='camp'){
+    const flight=kind==='lancaster';
+    const frame=document.createElement('canvas');
+    frame.width=248;frame.height=156;
+    const dst=frame.getContext('2d'),t=minute+(flight?6:26);
+    const village={iso:calendarDay(iso,Math.floor(t/1440)),minute:t%1440,visits:item.visits};
+    scene.preview(flight?[-126,0,122]:[155,-240,8],frame,1,village.iso,village.minute);
+    if(flight)drawLancaster(dst,village,1,0,true);
+    else drawCamp(dst,village,1,0,true);
+    canvas.getContext('2d').drawImage(frame,0,0,124,78);
+    return;
+  }
   if(kind==='golf'||kind==='practice')return scene.previewGolf(item,canvas);
   if(kind==='lift')return previewLift(canvas,item,scene);
   if(kind==='bonfire'||kind==='midnight'){

@@ -30,12 +30,13 @@ test('Covered bays have repeat visitors after dark, no golf bags, and seasonal o
   assert.ok(players(night).some(p=>seen.has(p.player.id)));
 });
 
-test('Every range ball launches from its mat after impact, lands and rolls within the nets',()=>{
+for(const wind of [{wind:21},{wind:21,gust:42,direction:255},{wind:21,gust:42,direction:25}])
+test('Every range ball launches from its mat, lands and rolls within the nets, bearing '+(wind.direction??'unknown'),()=>{
   const centre=rangePoint(0,0);
   let flights=0,landings=0,rolls=0;
   let previous=new Map();
   for(let step=0;step<2400;step++){
-    const actors=frame(winter,1160+step*.04,{wind:21});
+    const actors=frame(winter,1160+step*.04,wind);
     const latest=new Map();
     for(const ball of actors.filter(actor=>actor.kind==='ball')){
       const who=actors.find(p=>p.kind==='golfer'&&p.player===ball.player);

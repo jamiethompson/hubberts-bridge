@@ -7,7 +7,7 @@ import {clock} from './village.mjs';
 // One compact entry per visited date. Seeded rounds reconstruct every shot
 // on a seek rather than persisting a position or consuming road randomness.
 const archive='hubberts-bridge:golf:1';
-const same=(a,b)=>a.rain===b.rain&&a.wind===b.wind;
+const same=(a,b)=>a.rain===b.rain&&a.wind===b.wind&&a.direction===b.direction&&a.gust===b.gust;
 export function makeClub(storage,write=(...args)=>console.debug(...args)){
   let previous=null,day,history=[],record,live,liveKey,revision;
   try{
@@ -19,7 +19,7 @@ export function makeClub(storage,write=(...args)=>console.debug(...args)){
   }
   function update(v,weather){
     const {iso,minute}=v;
-    const key=iso+'/'+weather.status+'/'+weather.kind+'/'+weather.wind+'/'+weather.intensity;
+    const key=iso+'/'+weather.status+'/'+weather.kind+'/'+weather.wind+'/'+weather.direction+'/'+weather.gust+'/'+weather.intensity;
     const changed=key!==liveKey;
     if(changed){
       liveKey=key;

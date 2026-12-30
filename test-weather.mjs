@@ -1,3 +1,4 @@
+import {windLabel,windAt,shotWind} from './game/wind.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gameClock,sceneLight,villageSun,makeWeather,conditionsFor,londonInstant} from './game/weather.mjs';
@@ -103,6 +104,11 @@ test('One station request covers up to today + 15. Cached data reloads and far d
   assert.deepEqual(w.at(distant),earlier);
   assert.equal(calls.length,1);
   const query=new URL(calls[0]).searchParams;
+  for(const type of ['hourly','current']){
+    assert.ok(query.get(type).split(',').includes('wind_gusts_10m'));
+    assert.ok(query.get(type).split(',').includes('wind_direction_10m'));
+  }
+  assert.equal(query.get('wind_speed_unit'),'mph');
   assert.equal(query.get('latitude'),'52.9754');
   assert.equal(query.get('timezone'),'Europe/London');
   assert.equal(query.get('forecast_days'),'16');
@@ -125,6 +131,8 @@ test('Archive dates use the right hour. A superseded lookup cannot repaint a new
   await letStart();
   assert.equal(pending.length,2);
   assert(pending[0].signal.aborted);
+  const archiveFields=new URL(pending[1].url).searchParams.get('hourly').split(',');
+  assert.ok(archiveFields.includes('wind_direction_10m')&&archiveFields.includes('wind_gusts_10m'));
   assert.match(pending[1].url,/start_date=2025-08-01&end_date=2025-08-01/);
   const archive=(day,t)=>response({hourly:series(row(londonInstant(day),0,t),row(londonInstant(day)+3600000,61,t+1))});
   pending[1].resolve(archive(b,21));await tick();
@@ -152,4 +160,41 @@ test('Blocked storage or network keeps the clock and repeatable seasonal fallbac
   assert.deepEqual(first,w.at(noon));assert.equal(calls,1);
   assert.equal(w.at(noon,'night').daylight,0);
   w.stop();
+});
+
+test('Compass and gust data follow the selected hour, with graceful handling of old caches',()=>{
+  const read=data=>conditionsFor(slot(winter,738),'live',data,time);
+  const current={...recent.current,wind_direction_10m:360,wind_gusts_10m:18.6};
+  const hourly=series({...row(Date.parse(winter+'T12:00Z')),wind_direction_10m:225,wind_gusts_10m:30});
+  const live=read({current,hourly});
+  assert.equal(windLabel(live),'N · 11 mph');
+  assert.equal(live.gust,19);
+  const archive=read({hourly,archive:true});
+  assert.equal(windLabel(archive),'SW · 11 mph');
+  assert.equal(archive.gust,30);
+  for(const data of [recent,{current:{...current,wind_direction_10m:-1,wind_gusts_10m:Infinity}}]){
+    const old=read(data);
+    assert.equal(old.status,'live');
+    assert.equal(windLabel(old),'11 mph');
+    assert.equal(old.gust,null);
+    assert.equal(old.direction,null);
+  }
+  const offline=read({});
+  assert.ok(offline.direction>=0&&offline.direction<360&&offline.gust>=offline.wind);
+  assert.deepEqual(read({}),offline);
+});
+test('A westerly blows east and gusts are bounded, repeatable peaks',()=>{
+  const w={wind:10,direction:270};
+  const east=windAt(w);
+  assert.ok(east.u>9.99&&Math.abs(east.v)<1e-8&&east.x>0&&east.y<0);
+  assert.equal(shotWind(w,5,0).tail,10);
+  assert.equal(shotWind(w,-1,0).tail,-10);
+  assert.equal(shotWind(w,0,-1).cross,10);
+  assert.equal(shotWind({wind:21},5,0).tail,0);
+  assert.equal(windAt({wind:14,direction:0}).v,14);
+  const speeds=()=>Array.from({length:240},(_,i)=>windAt({...w,gust:28},i/10).speed);
+  const values=speeds();
+  assert.ok(values.every(v=>v>=10&&v<=28));
+  assert.ok(Math.max(...values)-Math.min(...values)>12);
+  assert.deepEqual(speeds(),values);
 });

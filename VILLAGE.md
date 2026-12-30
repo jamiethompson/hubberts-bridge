@@ -7,6 +7,21 @@ Open **Village → Diary** and search for an entry to visit it. Choose **Return*
 - **Settings → Station lighting → Game clock** follows the selected date and time at Hubberts Bridge. Sunrise, dusk and lamps follow UK local time on both diary visits and normal days. Day and Night remain fixed overrides. Short shifts use their own clock, including when you undo a move across midnight.
 - **Tap the weather** to check the local time, source and hour. [Open-Meteo](https://open-meteo.com/en/docs) provides current conditions, hourly forecasts up to 15 days ahead and model data for the past week. Earlier dates use [historical estimates](https://open-meteo.com/en/docs/historical-weather-api). The game visits 01:00 once on clock-change Sundays, using the next available hour in spring and the first occurrence in autumn.
 - The browser keeps a local cache. Missing hours and dates beyond coverage use repeatable seasonal weather based on the selected date and hour. A tilde marks simulated temperatures in the header, including while the game checks for data.
+- Wind direction tells you where the wind comes from. Speed and gusts are in mph. Gusts vary up to the reported peak. Watch the flags, foliage, rain and snow, or follow a golf ball on the course or driving range. **Reduce motion** holds the flag and foliage still.
+
+## Live countryside
+
+Switch on **Settings → Live countryside**. Pan from Boston West towards the South Forty Foot Drain to hear the mix change from [Gair Wood](https://www.gairwood.stream/) in Leeds towards [Kathy Hinde’s Wicken Fen hydrophone](https://kathyhinde.co.uk/listen-to-the-voices-of-the-fen-02/) in Cambridgeshire. Both play live through [Locus Sonus Vitae](https://locusonus.org/soundmap/), wherever you set the village clock. The game remembers the volume, starts silent and disconnects both streams when the tab is hidden. The radio works independently.
+
+## Parliamentary divisions
+
+While the tab is visible, the game checks the latest published division in each House about every 90 seconds. Publication can lag behind the vote. Opening or returning to the tab establishes a starting point so old results do not trigger events.
+
+- A new [Commons](https://commonsvotes-api.parliament.uk/) division can open the gate for **Travellers at Boardsides**. The whole visit needs a free plot. An existing stay, a scheduled visit or a bonfire on that plot takes precedence.
+- A new [Lords](https://lordsvotes-api.parliament.uk/) division starts a **Lancaster flyover** as soon as the game receives it. Look above the crossing about six seconds later at normal speed. Only the special flight can take place out of season. Ordinary PA474 passes run from May to September, starting in May 2027.
+- Both scenes are fictional. The time and date come from your village clock. Up to 24 visits are saved locally. **Village → Diary** offers the latest visit of each kind, or an ordinary one if you have never seen the special event. Check the connections in **Village data**.
+
+Contains Parliamentary information licensed under the [Open Parliament Licence v3.0](https://www.parliament.uk/site-information/copyright/open-parliament-licence/).
 
 ## Rail replacement coaches
 

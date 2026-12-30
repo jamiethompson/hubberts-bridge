@@ -9,12 +9,12 @@ import {boxDay} from './postbox.mjs';
 import {pubStatus,lockInClose} from './pub.mjs';
 import {venueDay} from './venues.mjs';
 import {flypast} from './lancaster.mjs';
-import {campDay,bonfire} from './camp.mjs';
+import {currentCamp,bonfire} from './camp.mjs';
 import {clock} from './village.mjs';
 
 // Only the current transitions matter. Nothing to read back, store or send.
 export function makeListener(village,write=(...args)=>console.log(...args)){
-  let prev=null,venues,camp,pass;
+  let prev=null,venues,scheduled;
   const label={prime:'Prime',whiteVan:'Amazon · subcontractor',evri:'Evri',dpd:'DPD',royalMail:'Royal Mail',...bookings};
   return function listen(road,rail,light=1){
     const {iso,minute:m,revision}=village;
@@ -24,13 +24,14 @@ export function makeListener(village,write=(...args)=>console.log(...args)){
     const jump=!prev||prev.iso!==iso||prev.revision!==revision||m<prev.m;
     if(jump){
       venues=venueDay(iso);
-      camp=campDay(iso);
-      pass=flypast(iso);
+      scheduled=flypast(iso);
       const holiday=holidayAt(iso);
       if(holiday)now('GOV.UK',holiday.title,holiday.notes);
       now('Hubberts Bridge',iso+'  ·  '+(rail.auto?'Automatic working':'Manual working')+'.',
         {movements:rail.services.length,buses:village.calls.length,staff:crew.solo?1:2});
     }
+    const camp=currentCamp(village);
+    const pass=village.visits?.flight(iso,m)??scheduled;
     const pub=pubStatus(iso,m);
     const sight=rail.active?(rail.animation(1)||rail.animation(2)):null;
     const state={iso,m,revision,phase:crew.phase,leaving:crew.leaving>=0,tea:crew.tea>=0,
@@ -118,7 +119,7 @@ export function makeListener(village,write=(...args)=>console.log(...args)){
     if(cross(venues.hall?.start))now('Community centre','Key signed out.',{booking:venues.hall.kind});
     if(cross(venues.wedding?.start))now('Boston West','“Has anybody seen the buttonholes?”');
     if(cross(pass?.minute))now('PA474','“You can hear it before you see it.”',{direction:pass.direction});
-    if(camp?.phase==='arrival'&&cross(562))now('Boardsides','“That gate does open, then.”');
+    if(camp&&cross((camp.first??562)-camp.age*1440))now('Boardsides','“That gate does open, then.”');
     if(camp?.visit&&cross(939))now('Radio','“I’ll stay with the car.”');
     if(camp?.objections&&cross(649))now('Boardsides','“It’s the principle.”');
     if(camp?.phase==='cleanup'&&cross(562))now('Boston Borough Council','Bags off the verge.');

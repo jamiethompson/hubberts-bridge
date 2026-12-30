@@ -968,3 +968,9 @@ section.rail-heading > strong,.rail-heading a {color:var(--accent);}
   .radio-controls { margin-block: 6px; }
   .radio-case { padding-bottom: 9px; }
 }
+
+.ambient { display:grid; gap:9px; border-block:1px solid #ffffff1c; padding-block:15px; }
+.ambient-level { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:.92rem; }
+.ambient-level input { flex:1; min-width:0; height:28px; accent-color:var(--accent); }
+.ambient-level output { min-width:4ch; text-align:right; color:var(--ink); }
+#ambient-status { color:var(--accent); }

@@ -1,3 +1,4 @@
+import {windAt,drawFlags,foliage} from './wind.mjs';
 import {makeClub} from './golf-club.mjs';
 import {groupFrame} from './golf-frame.mjs';
 import {drawGolfer} from './golf-art.mjs';
@@ -117,7 +118,7 @@ function tint(ctx, weather, light) {
   ctx.restore();
 }
 
-function precipitation(ctx, weather, seconds) {
+function precipitation(ctx, weather, seconds, breeze) {
   const { height: h, width: w } = ctx.canvas;
   const snow = weather.kind === 'snow';
   const count = Math.floor((weather.intensity * w * h) / (snow ? 520 : 410));
@@ -125,14 +126,17 @@ function precipitation(ctx, weather, seconds) {
   for (let i = 0; i < count; i++) {
     const depth = (i % 7) / 10 + 0.65;
     const y = (seconds * speed * depth + i * 137.71) % h;
+    // Integrate drift for this drop only. Gusts must not displace a whole
+    // screenful of rain proportionally to time since the page opened.
+    const drift=breeze.x*y/speed;
     const x =
-      (((i * 89.352 - seconds * (9 + (weather.wind || 0)) * depth + (snow ? Math.cos(i + seconds) * 4 : 0)) %
+      (((i * 89.352 + drift + (snow ? Math.cos(i + seconds) * 4 : 0)) %
         w) +
         w) %
       w;
     ctx.fillStyle = snow ? '#fffef1bf' : '#bcdeff73';
     ctx.fillRect(Math.floor(x), Math.floor(y), 1, snow ? 1 : 3);
-    if (!snow) ctx.fillRect(Math.floor(x) - 1, Math.floor(y) + 3, 1, 2);
+    if (!snow) ctx.fillRect(Math.floor(x) + Math.round(breeze.x/15), Math.floor(y) + 3, 1, 2);
   }
 }
 
@@ -196,6 +200,7 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
   const [ground, front, lights, cabin, treeMask] = await Promise.all(
     ['ground', 'front', 'lights', 'cabin', 'golf-canopy'].map(loadImage),
   );
+  const rustle=foliage(ground);
   const canopy=readCanopy(treeMask);
   let storage;
   try{storage=globalThis.localStorage;}catch{}
@@ -501,6 +506,9 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     ctx.translate(-originX, -originY);
     recolour(light);
     ctx.drawImage(background.canvas,region.left,region.top);
+    const breeze=windAt(weather,seconds);
+    rustle(ctx,breeze,seconds,light);
+    drawFlags(ctx,breeze,seconds,light);
     drawFields(ctx,village,light,seconds,options.reduce);
     drawCamp(ctx,village,light,seconds,options.reduce);
     ctx.globalAlpha = 0.18 + 0.82 * light;
@@ -599,7 +607,7 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
       drawFireworks(ctx,village,light,weather,options.reduce);
       ctx.restore();
     }
-    precipitation(ctx, weather, seconds);
+    precipitation(ctx, weather, seconds, breeze);
     if(motion?.crossing && progress===1)crew.open();
     if (motion && progress===1 && (!motion.crossing || crew.clear)) {
       const done = motion.resolve;
@@ -736,6 +744,10 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     follow,
     watchSchool,
     watchGolf,
+    mapCentre(){
+      const x=centreX-width/2,y=centreY-height/2;
+      return [x/2-y,x/2+y];
+    },
     golfMoments(){return club.moments(village,weather);},
     previewGolf(item,canvas){
       const level=item.kind==='practice'&&item.minute>club.day.weather.dusk?.15:1;
@@ -791,6 +803,7 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
         illuminate(dst,left,top,light,pubStatus(iso,minute).open);
       }
       dst.translate(-left,-top);
+      drawFlags(dst,windAt(weather||{}),0,light);
       beginDoorFrame(dst);
       drawVerges(dst,{iso,minute:village.minute,fence:village.fence},light);
       drawParking(dst,light);

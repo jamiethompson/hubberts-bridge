@@ -4,9 +4,11 @@ import {londonDate,calendarDay,validDate} from './dates.mjs';
 const latitude = 52.9754;
 const longitude = -0.1101;
 const fields = ['temperature_2m','weather_code','wind_speed_10m','cloud_cover','precipitation'];
+// Keep pre-upgrade cache entries usable when the optional fields are missing.
+const requested = [...fields,'wind_direction_10m','wind_gusts_10m'];
 const common = '?latitude='+latitude+'&longitude='+longitude+'&timezone=Europe%2FLondon'
-  +'&wind_speed_unit=mph&timeformat=unixtime&hourly='+fields.join(',');
-const api = 'https://api.open-meteo.com/v1/forecast'+common+'&current='+fields.join(',')+'&forecast_days=16&past_days=7';
+  +'&wind_speed_unit=mph&timeformat=unixtime&hourly='+requested.join(',');
+const api = 'https://api.open-meteo.com/v1/forecast'+common+'&current='+requested.join(',')+'&forecast_days=16&past_days=7';
 const historyURL = iso=>'https://archive-api.open-meteo.com/v1/archive'+common+'&start_date='+iso+'&end_date='+iso;
 const minute=60_000, hour=60*minute, refresh=15*minute;
 const cacheKey='hubberts-bridge:hbb:weather:2';
@@ -107,7 +109,10 @@ export function rainSoon(hourly,now){
 function reading(row) {
   if(!row||!weatherCodes.has(row.weather_code)||!fields.every(k=>Number.isFinite(row[k])))return null;
   const [kind,label,strength=0]=weatherCodes.get(row.weather_code);
-  return {kind,label,temperature:Math.round(row.temperature_2m),wind:Math.round(row.wind_speed_10m),
+  const {wind_direction_10m:from,wind_gusts_10m:peak}=row;
+  const direction=Number.isFinite(from)&&from>=0&&from<=360?from%360:null;
+  const gust=Number.isFinite(peak)&&peak>=0&&peak<=300?Math.round(peak):null;
+  return {kind,label,direction,gust,temperature:Math.round(row.temperature_2m),wind:Math.round(row.wind_speed_10m),
     cloud:Math.max(0,Math.min(1,row.cloud_cover/100)),
     intensity:strength?Math.min(1,Math.max(strength,row.precipitation/2)):0};
 }
@@ -127,7 +132,7 @@ function sampleAt(series,instant){
   if(!Array.isArray(series?.time))return null;
   const i=series.time.indexOf(Math.floor(instant/hour)*3600);
   if(i<0)return null;
-  return reading(Object.fromEntries(fields.map(k=>[k,series[k]?.[i]])));
+  return reading(Object.fromEntries(requested.map(k=>[k,series[k]?.[i]])));
 }
 
 export function conditionsFor(moment,mode,data,now=Date.now()){

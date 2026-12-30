@@ -1,3 +1,6 @@
+import {watchDivisions} from './divisions.mjs';
+import {villageVisits} from './visits.mjs';
+import {countryside} from './countryside.mjs';
 import {parkPlaces} from './park.mjs';
 import {startAlerts,floodText} from './district.mjs';
 import {replacementMoment,stopSource,worksSource} from './replacements.mjs';
@@ -36,6 +39,7 @@ import { width, height } from './geometry.mjs';
 import { drawProfile } from './trains.mjs';
 import { icon } from './ui-icons.mjs';
 import { setupRadio } from './radio.mjs';
+import {windLabel} from './wind.mjs';
 import { gameClock, londonTime, makeWeather } from './weather.mjs';
 
 const get = (id) => document.getElementById(id);
@@ -203,6 +207,32 @@ const rail=scene.traffic.rail;
 const schedules=scene.traffic.schedules;
 const checkGauge=startGauge(village);
 const checkAlerts=startAlerts(village);
+let localStore;
+try{localStore=window.localStorage;}catch{}
+village.visits=villageVisits(village,localStore);
+const divisions=watchDivisions((house,id)=>{
+  if(village.visits.trigger(house,id)&&dialog.open&&modal==='diary'){
+    // Refresh a live diary without losing the search, scroll or keyboard focus.
+    const search=get('find-moment'),query=search.value,focus=document.activeElement===search;
+    const scroll=dialog.scrollTop;
+    diary();
+    const next=get('find-moment');
+    next.value=query;next.oninput();
+    if(focus)next.focus({preventScroll:true});
+    dialog.scrollTop=scroll;
+  }
+},{notify:showDivisionStatus});
+function showDivisionStatus(status){
+  const line=get('division-status');
+  if(line)line.textContent='Commons · '+status.Commons+' / Lords · '+status.Lords;
+}
+const ambience=countryside({centre:scene.mapCentre,storage:localStore,notify:showAmbience});
+function showAmbience({enabled,volume,status}){
+  if(!get('ambient-switch'))return;
+  get('ambient-switch').checked=enabled;
+  get('ambient-status').textContent=status;
+  get('ambient-percent').textContent=volume+'%';
+}
 let moments=[],bookmark=null;
 let displayedDate=village.iso,shownServices,shownBuses;
 let railDisplay=[],railRows=[];
@@ -639,6 +669,16 @@ function settings() {
       .join('')}</div></div>
     <label class="check">Train labels<input type="checkbox" data-pref="labels" ${options.labels ? 'checked' : ''}></label>
     <label class="check">Reduce motion<input type="checkbox" data-pref="reduce" ${options.reduce ? 'checked' : ''}></label>
+    <section class="ambient">
+      <label class="check">Live countryside<input id="ambient-switch" type="checkbox" ${ambience.enabled?'checked':''}></label>
+      <div class="ambient-level">
+        <label for="ambient-level">Volume</label>
+        <input type="range" id="ambient-level" min="1" max="100" value="${ambience.volume}">
+        <output for="ambient-level" id="ambient-percent">${ambience.volume}%</output>
+      </div>
+      <small role="status" id="ambient-status">${ambience.status()}</small>
+      <small>Gair Wood in Leeds fades into Wicken Fen’s underwater sounds as you approach the drain. Two live streams from <a href="https://locusonus.org/soundmap/" target="_blank" rel="noopener noreferrer">Locus Sonus Vitae</a>.</small>
+    </section>
     <button class="secondary" data-action="restart">${rail.active?"Start from the first train":"Restart shift"}</button>
     <p class="small">Hubberts Bridge (HBB), Lincolnshire<br>52.9754° N, 0.1101° W · Poacher Line<br>Weather from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> for Hubberts Bridge</p>`,
   );
@@ -669,6 +709,7 @@ function weatherDetails(){
   open('Hubberts Bridge',`
     <p id="sky-clock"></p><div class="forecast" id="sky-label"></div>
     <div class="sky-fact">Wind<strong id="sky-wind"></strong></div>
+    <div class="sky-fact">Gusts<strong id="sky-gust"></strong></div>
     <div class="sky-fact">Sunrise<strong id="sky-rise"></strong></div>
     <div class="sky-fact">Sunset<strong id="sky-set"></strong></div>
     <p class="small" id="sky-light"></p>
@@ -682,7 +723,8 @@ function fillSkyPanel(){
   const text=(id,s)=>{if(get(id).textContent!==s)get(id).textContent=s;};
   text('sky-clock',w.day+' '+w.iso.slice(0,4)+' · '+w.time+' '+w.zone);
   text('sky-label',w.temperature+'°C · '+w.label);
-  text('sky-wind',w.wind+' mph');
+  text('sky-wind',windLabel(w));
+  text('sky-gust',w.gust==null?'Unavailable':w.gust+' mph');
   text('sky-rise',w.sunrise);
   text('sky-set',w.sunset);
   text('sky-light',options.lighting==='live'?'Lighting follows the '+(rail.active?'village':'shift')+' clock.':
@@ -767,7 +809,11 @@ content.addEventListener('click', (event) => {
     save();
   }
 });
+content.addEventListener('input',event=>{
+  if(event.target.id==='ambient-level')ambience.setVolume(event.target.valueAsNumber);
+});
 content.addEventListener('change', (event) => {
+  if(event.target.id==='ambient-switch')return ambience.setEnabled(event.target.checked);
   if(event.target.dataset.import)return importData(event.target);
   if(event.target.id==='service-date')return changeDay(event.target.value);
   const pref = event.target.dataset.pref;
@@ -1258,6 +1304,12 @@ function villageSources(){
     <div class="modes"><button data-tab="Diary">Diary</button><button data-feeds="open">Timetables</button></div>
     <p class="small">The village runs in this browser. Water levels use the latest reading. Weather follows the selected hour at Hubberts Bridge. Open-Meteo supplies up to 16 days including today, recent model data and historical estimates. Unavailable hours use repeatable seasonal weather. Tap the sky for the source. Imported files and saved games stay on this device.</p>
     <div class="village-data">
+    <section><strong>Westminster</strong>
+    <p>A new ${link('https://commonsvotes-api.parliament.uk/','Commons')} division can bring travellers to Boardsides. A new ${link('https://lordsvotes-api.parliament.uk/','Lords')} division triggers a fictional Lancaster flyover in any season. The game checks published results every 90 seconds while open. Replay either scene in the diary.</p>
+    <small id="division-status"></small>
+    <p>Contains Parliamentary information licensed under the ${link('https://www.parliament.uk/site-information/copyright/open-parliament-licence/','Open Parliament Licence v3.0')}.</p></section>
+    <section><strong>Live countryside</strong>
+    <p>Switch on in Settings. The ${link('https://www.gairwood.stream/','Gair Wood')} microphones in Leeds and Kathy Hinde’s ${link('https://kathyhinde.co.uk/listen-to-the-voices-of-the-fen-02/','Wicken Fen')} hydrophone in Cambridgeshire play in real time via ${link('https://locusonus.org/soundmap/','Locus Sonus Vitae')}. Neither microphone is at the station.</p></section>
     <section><strong>South Forty Foot Drain</strong><b id="gauge-source"></b>
     <p>Water levels use the upstream ${link('https://check-for-flooding.service.gov.uk/station/6226','Donington Bridge gauge')} as a guide. The ${link('https://www.gov.uk/guidance/information-for-boaters-black-sluice-navigation-forty-foot-drain','48-hour limit')} applies to moored boats. Visits are invented.</p>
     <small>This uses Environment Agency flood and river level data from the real-time data API (Beta).</small></section>
@@ -1301,6 +1353,7 @@ function villageSources(){
     <small>© Rural Payments Agency copyright and/or database right 2024. All rights reserved.</small></section></div>
     <p class="small">Contains public sector information licensed under the ${link('https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/','Open Government Licence v3.0')}.</p>`,'sources');
   get('gauge-source').textContent=gaugeText(village);
+  showDivisionStatus(divisions.status);
   showCalendar();
 }
 async function importData(input){
