@@ -12,7 +12,7 @@ Use Node.js 24 with npm. The game includes its artwork, fonts and timetables. Yo
 npm start
 ```
 
-Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/). The local server serves `game/` on the loopback interface. Use the same address and port to resume a saved shift. Stop the server with Ctrl+C.
+Open [http://127.0.0.1:43173/](http://127.0.0.1:43173/). The local server serves `game/` on the loopback interface. Use the same address and port to resume a saved shift. Stop the server with Ctrl+C.
 
 ## Work the crossing
 
