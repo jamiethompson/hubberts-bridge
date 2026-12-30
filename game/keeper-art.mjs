@@ -1,3 +1,4 @@
+import {stationBay} from './night-shift.mjs';
 import {drawLocalVehicle} from './local-vehicles.mjs';
 import { position, width } from './geometry.mjs';
 import { gatePose, watchStep } from './gate-crew.mjs';
@@ -260,9 +261,38 @@ export function drawKeeperTrip(ctx, keeper, light, reduced = false, { keith = fa
   }
 }
 
+// Both men cross at the corner, on the road side of the two lamp posts.
+// Keith takes the driver's door. Alan goes round the boot to the nearside.
+const [bayU,bayV]=stationBay;
+const toCar=[[-109,-71],[-148,-71],[-161,-74],[-210,-74],[bayU+7,bayV-1]];
+const passenger=[...toCar,[bayU+7,bayV+13],[bayU-7,bayV+13],[bayU-7,bayV-1]];
+function walkToCar(distance,driver,sign){
+  const path=driver?toCar:passenger;
+  for(let i=1;i<path.length;i++){
+    const [a,b]=path[i-1],[u,v]=path[i];
+    const length=Math.hypot(u-a,v-b);
+    if(distance<=length){
+      const f=distance/length;
+      return [a+(u-a)*f,b+(v-b)*f,(u-a)*sign,(v-b)*sign];
+    }
+    distance-=length;
+  }
+  // Duck behind the roof as he gets in. Reverse the gesture on arrival.
+  if(driver&&distance<14){
+    const f=distance/14;
+    return [bayU+7-6*f,bayV-1,-sign,0,-8*f];
+  }
+}
+
 // The pavement along Boardsides runs behind the brick signal box.
 // Keep the journey on the village clock so it survives a reload.
 function staffWalk(ctx,crew,light,reduced,behindBox){
+  // The traffic renderer owns the Fiesta while it is in either lane.
+  let atBay=behindBox&&crew.car&&!crew.car.lane&&ctx.getTransform;
+  function drawCar(){
+    drawLocalVehicle(ctx,crew.car.driverPose,light,0,crew.car,reduced);
+    atBay=false;
+  }
   const onWayIn=crew.arriving>=0;
   const shift=onWayIn?crew.arriving:crew.leaving;
   const handover=crew.handover;
@@ -270,10 +300,10 @@ function staffWalk(ctx,crew,light,reduced,behindBox){
   // up the stairs before either leaves. They stay behind if a job runs over.
   if(handover>0&&handover<78&&((handover>=7)===behindBox))
     outside(handover,true,false,false,true);
-  if(shift<0)return;
-  if((shift>=7)===behindBox)outside(shift,onWayIn,true,crew.paired,crew.standin);
+  if(shift>=0&&(shift>=7)===behindBox)outside(shift,onWayIn,true,!crew.standin,crew.standin);
   if(crew.paired&&!onWayIn&&shift>=2.4&&((shift-2.4>=7)===behindBox))
     outside(shift-2.4,false,false,true,false);
+  if(atBay)drawCar();
   function outside(t,inwards,keith,ride,relief){
     if(t>78)return;
     const kit={keith,bag:true,relief};
@@ -283,15 +313,10 @@ function staffWalk(ctx,crew,light,reduced,behindBox){
     }
     const pause=!relief&&t>=5.15&&t<6.4;
     const d=(t-3.2-(relief?0:Math.max(0,Math.min(t-5.15,1.25))))*17;
-    if(ride&&d>277)return;
     const sign=inwards?-1:1;
-    const pose=d<39?[-109,-32-d,0,-sign]:[-109+(d-39),-71,sign,0];
-    if(position(pose[0],pose[1])[0]>width+8)return;
-    if(ride&&d>264){
-      // Keith takes the right-hand door, Alan the nearside.
-      pose[1]+=(keith?-2:10)*(d-264)/13;
-      pose[3]=keith?-sign:sign;
-    }
+    const pose=d<39?[-109,-32-d,0,-sign]:ride?walkToCar(d-39,keith,sign):[-109+(d-39),-71,sign,0];
+    if(!pose||position(pose[0],pose[1])[0]>width+8)return;
+    if(atBay&&pose[1]-pose[0]>bayV-bayU)drawCar();
     if(pause){pose[2]=.5;pose[3]=1;}
     drawKeeper(ctx,pose,light,t,pause?'cap':'walk',reduced,kit);
   }
@@ -400,6 +425,5 @@ export function drawCrew(ctx,crew,light,reduced,front) {
   }
 }
 export function drawHomeward(ctx,crew,light,reduced) {
-  if(crew.car?.parked&&ctx.getTransform)drawLocalVehicle(ctx,[132,-67,-1,0],light,0,crew.car,reduced);
   staffWalk(ctx,crew,light,reduced,true);
 }

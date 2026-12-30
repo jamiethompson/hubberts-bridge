@@ -188,7 +188,7 @@ export function boardsides(t){
 }
 
 // Opposite the park sign, the small gravel pull-in runs up to an overgrown
-// post-and-rail fence. The red hatch is a regular parked sprite, not baked in.
+// post-and-rail fence. Keith's Fiesta only occupies it while he is here.
 export function stationBay(t){
   const {line,face,railFence,position,dot,roll,one,bush,floor}=t;
   face('#a7987c',[-302,-76],[-198,-76],[-210,-48],[-291,-48]);

@@ -1,5 +1,6 @@
 import {drawLocalVehicle} from './local-vehicles.mjs';
 import {position} from './geometry.mjs';
+import {stationBay} from './night-shift.mjs';
 
 // Centres, not top left corners. The long axis follows each painted bay.
 // Keep the hall forecourt for arrivals. Leave the cottage gates, the pub
@@ -9,7 +10,7 @@ export const bays=[
   [-390.5,-365.5,0, 1,3],[-375.5,-365.5,0,-1,2,true],[-360.5,-365.5,0, 1,5],
   [-330.5,-365.5,0,-1,0],[-315.5,-365.5,0, 1,1],
   [-30,-331,1,0,0],[-3,-331,-1,0,2,true],  // hall, east of the tree canopy
-  [-251,-64,0,-1,1],                        // clear of the station fence
+  stationBay,
   [-43,-149,0,-1,4],                        // yard
   [425,-322,0,1,0],                         // Elms Farm, beside the solar shed
   [48,255,-1,0,0,true],
@@ -25,7 +26,8 @@ export const bays=[
 ];
 // Neighbouring cars overlap in projection. Keep the public indices stable
 // for walkers returning to their cars, and sort only the render list.
-const farToNear=[...bays].sort(([u,v],[a,b])=>(v-u)-(b-a));
+// The crew draws Keith's car in front of him as he gets into the far door.
+const farToNear=bays.filter(bay=>bay!==stationBay).sort(([u,v],[a,b])=>(v-u)-(b-a));
 export function drawParking(ctx,light){
   const {e,f}=ctx.getTransform();
   for(const [u,v,a,b,colour,long] of farToNear){

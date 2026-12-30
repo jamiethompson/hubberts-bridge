@@ -42,8 +42,7 @@ const clamp = (x, min, max) => Math.max(min, Math.min(x, max));
 const stop = { 1: -6, 2: 22 };
 const worldCentre = position(-60, -9);
 // The platform lamps stand in front of Boardsides but behind the trains.
-// Restore the head and post from the lit scenery after drawing road users,
-// including the late shift's parked car at the far end of the platform.
+// Restore the head and post from the lit scenery after drawing road users.
 const platformLamps=[position(-25,-48,5),position(98,-48,5)];
 function drawPlatformLamps(ctx,background,left,top){
   for(const [x,y] of platformLamps){
@@ -407,10 +406,10 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     if (!scheduled) requestAnimationFrame(draw);
     scheduled = true;
   }
-  function layout(minRows=0) {
+  function layout(minRows=0,minCols=0) {
     const {width:w,height:h} = map.getBoundingClientRect();
     if (!w || !h) return;
-    const size = mapZoom(w,h,window.devicePixelRatio||1,zoom,minRows);
+    const size = mapZoom(w,h,window.devicePixelRatio||1,zoom,minRows,minCols);
     zoom = size.zoom;
     scale = size.scale;
     if (canvas.width !== size.cols) canvas.width = size.cols;
@@ -784,12 +783,12 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
       });
     },
     centre,
-    visit([u, v, z, level, minRows=0]) {
+    visit([u, v, z, level, minRows=0, minCols=0]) {
       unfollow();
       [centreX, centreY] = position(u, v, z);
       zoom = level;
-      // Use normal size when a close-up would crop fireworks or spectators.
-      layout(minRows);
+      // Stay at normal size if a close-up would crop the action.
+      layout(minRows,minCols);
     },
     preview([u, v, z], canvas, light=1,iso=village.iso,minute=village.minute) {
       const [x, y] = position(u, v, z);

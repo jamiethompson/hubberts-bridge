@@ -125,7 +125,6 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
     closing = false;
   // Alan can already be out waving traffic through when Keith joins him.
   const keeper = { requested: false, progress: 0, atRoad: 0, pace: 1, fatigue: 0 };
-  const crew=makeGateCrew(keeper,village,lanes);
   const waitingForWave = () => keeper.requested && keeper.atRoad <= 0.19 && !cordon();
   let stoppedCar = null;
   function walkKeeper(dt) {
@@ -175,6 +174,8 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
     while ((s -= speed * spacing(d)) > -1050) lanes[d].push(car(s, speed, d));
     delays[d] = random() * spacing(d);
   }
+  // A restored morning commute needs to know where the other cars are.
+  const crew=makeGateCrew(keeper,village,lanes);
   // Include the entire entry throat right up to the line used by halt().
   // At the far side the rear bumper clears the swing before the junction stop.
   const nearRail = (d, c) => c.s > gate[d] && c.s < gate[d] + 78;
@@ -388,6 +389,7 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
         if(c.collect||c.delivery||c.lift||c.kind==='replacement')halt(c.haltAt);
         if(d==='S')halt(lifts.limit(c,d));
         if(isMain)halt(drivers.limit(c,d));
+        halt(crew.limit(c,d));
         if(d==='N'&&schoolHold!=null)halt(schoolHold);
         if(!isMain)halt(school.limit(c,d));
         if(d==='N' && holdN)halt(374-extra(c));

@@ -23,6 +23,7 @@ const lead = 18;
 export const clock = n => String(Math.floor(n % day / 60)).padStart(2,'0')+':'+String(Math.floor(n % 60)).padStart(2,'0');
 const storageKey = 'hubberts-bridge:village:2';
 const isBus = car => car.kind === 'bus';
+export const staffDay=iso=>Math.floor((Date.parse(iso)-Date.parse(legacyDate))/86400000+420000);
 export function makeVillage(storage,initialDate=legacyDate,schedule=busForDate) {
   let base=initialDate,iso=base,calls=journeys(schedule(iso));
   const call=id=>calls.find(r=>r.id===Number(id));
@@ -172,7 +173,7 @@ export function makeVillage(storage,initialDate=legacyDate,schedule=busForDate) 
   }
   return {bind,tick,save,watch,next,buses,record,status,seek,choose,refreshBuses,call,
     get calls(){return calls;},get iso(){return iso;},
-    get staffDay(){return Math.floor((Date.parse(iso)-Date.parse(legacyDate))/86400000+420000);},
+    get staffDay(){return staffDay(iso);},
     get revision(){return revision;},
     get minute(){return now%day;},get date(){return Math.floor(now/day);}};
 }

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import {west,width,height,position} from '../game/geometry.mjs';
 import {lamps} from '../game/lamps.mjs';
 import {bays,drawParking} from '../game/parked.mjs';
+import {fiesta,stationBay} from '../game/night-shift.mjs';
+import {drawHomeward} from '../game/keeper-art.mjs';
 import {canopyBounds} from '../game/golf-canopy.mjs';
 
 const {createCanvas,loadImage}=createRequire(import.meta.url)('@napi-rs/canvas');
@@ -94,10 +96,10 @@ const gravel=new Set([0xbaa984,0xc3b799,0xac9a7d,0xcfc1a6]);
 const tiles=new Set([0xe17f4d,0xf0a26c,0xbd5735,0xe28a4e,0x9e4930,0xc4623b,0xae5036,0x465063]);
 const farm=bays.find(([u])=>u>400);
 const farmCentre=position(farm[0],farm[1]);
-const centres=bays.map(([u,v])=>position(u,v)).sort((a,b)=>a[1]-b[1]);
+const centres=bays.filter(bay=>bay!==stationBay).map(([u,v])=>position(u,v)).sort((a,b)=>a[1]-b[1]);
 for(const light of [1,0]){
   const drawn=[];
-  drawParking({
+  const parking={
     canvas:createCanvas(width+west,height),
     getTransform:()=>({e:west,f:0}),
     drawImage(sprite,left,top){
@@ -117,8 +119,11 @@ for(const light of [1,0]){
       }
       assert.ok(visible>250,'Missing parked car at '+[x,y]);
     }
-  },light);
+  };
+  drawParking(parking,light);
   assert.deepEqual(drawn,centres,'Draw every parked car from back to front');
+  drawHomeward(parking,{car:fiesta(),arriving:-1,leaving:-1},light,true);
+  assert.deepEqual(drawn.slice(centres.length),[position(stationBay[0],stationBay[1])]);
 }
 console.log('Checked '+bays.length+' parked cars against the scenery by day and night');
 

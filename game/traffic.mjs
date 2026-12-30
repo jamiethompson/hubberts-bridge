@@ -162,7 +162,6 @@ export function vehiclePose(dir,c) {
   // Preserve all simulation distances, including incident and queue timing.
   const along=sign*c.s;
   const mapDistance=along+Math.min(0,along+650)*.86;
-  if(c.staffLift)return [-126+mapDistance,-85+c.edge,-1,c.turnOut];
   if(c.lift)return liftPose(follow(mapDistance-94,sign),c);
   if(c.school)return schoolPose(follow(mapDistance-94,sign),c);
   if(c.delivery)return parkingPose(follow(mapDistance-94,sign),c);

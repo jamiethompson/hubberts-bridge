@@ -47,7 +47,7 @@ Contains Parliamentary information licensed under the [Open Parliament Licence v
 
 - **Waiting for a lift.** A passenger’s walk from the platform depends on when the train actually arrives. A late train can mean a missed connection.
 - **Traffic.** A breakdown, a driver turning round or a dog off the lead can hold up the buses. Alan and Keith have to wait for the tracks to clear before they swing the gates.
-- **Changing shifts.** Watch the signal box at the end of a shift. Sometimes one keeper has to work both gates alone.
+- **Changing shifts.** Search the diary for **Keith** to see him park his red Fiesta in the lay-by opposite Appletree and walk to the signal box. On most days he drives home while Alan stays to work both gates. On a shared late shift, Alan gets a lift home.
 - **Building work.** Look for a damaged fence, a temporary barrier and a replacement on different dates. The extension is fictional, inspired by planning approval B/25/0233.
 - **Local events.** Boston United’s 2026/27 home fixtures, polling days and the Newark beet campaign influence simulated traffic. Local flood alerts appear only when recent Environment Agency data is available for today’s date in the UK.
 

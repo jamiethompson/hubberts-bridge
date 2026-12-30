@@ -32,7 +32,10 @@ import {wheelie,drawBinCheck} from './street-art.mjs';
 import {drawBus} from './local-bus.mjs';
 import {journeys} from './footfall.mjs';
 import {calendarDay,dateName,validDate} from './dates.mjs';
-import {clock} from './village.mjs';
+import {clock,staffDay} from './village.mjs';
+import {staffShift} from './gate-crew.mjs';
+import {fiesta,stationBay} from './night-shift.mjs';
+import {drawHomeward} from './keeper-art.mjs';
 import {groundPoint,boxView,lastCollection,drawBox} from './postbox.mjs';
 
 function find(iso,test,limit=21) {
@@ -73,6 +76,18 @@ export function diaryItems(village,schedules,reduced=false,golf=[]){
     {bin:'brown',stop:garden.round.stops[0]});
   const recovery=nextBreakdown(iso,minute);
   if(recovery)add('On the verge',recovery.operator+' · A1121','breakdown',recovery.iso,recovery.minute,recovery.at);
+  const shift=find(iso,d=>{
+    const plan=replacementPlan(d,schedules.trains(d),schedules.info?.(d));
+    const duty=staffShift(staffDay(d),plan.services);
+    return !duty.standin&&duty;
+  },2);
+  if(shift){
+    const {arrival,leave,paired}=shift.value;
+    const view=[-187,-71,14,2,172,340];
+    add('Keith arrives','Red Fiesta · Station lay-by','keith-in',shift.iso,arrival-29,view);
+    add('Keith clocks off',paired?'A lift home for Alan · Red Fiesta':'Signal box to the red Fiesta',
+      'keith-out',shift.iso,leave-1,view);
+  }
   const school=nextSchoolDay(iso);
   if(school){
     const [morning,afternoon]=schoolRun(school).legs;
@@ -223,6 +238,14 @@ export function thumbnail(canvas,item,scene,residents){
     const pose=vehiclePose('S',car);
     scene.preview([pose[0],pose[1],6],canvas);
     drawLocalVehicle(canvas.getContext('2d'),pose,1,0,car,true);
+    return;
+  }
+  if(kind==='keith-in'||kind==='keith-out'){
+    const incoming=kind==='keith-in';
+    const [x,y]=stationBay;
+    scene.preview([x+9,y,8],canvas,1,iso,minute);
+    const crew={car:fiesta(),arriving:incoming?13.8:-1,leaving:incoming?-1:13};
+    drawHomeward(canvas.getContext('2d'),crew,1,true);
     return;
   }
   scene.preview(kind==='wedding'?[-255,-549,10]:at,canvas,1,iso);
