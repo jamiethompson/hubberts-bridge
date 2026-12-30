@@ -197,14 +197,32 @@ function present(ctx,road,minute,light,front,time,reduced,pose){
     }
   }
 }
-function works(ctx,street,light,t,reduced){
-  if(street.signal==='off'||!visible(ctx,-126,-554))return;
+const worksVan=[-117,-593,0,1];
+const worksLights=[[-104,-641,'S'],[-148,-477,'N']];
+const worksCrew=[[-116,-569],[-111,-551]];
+const cones=Array.from({length:14},(_,i)=>[-126+Math.max(0,2-i,i-11)*4,-612+8*i]);
+
+// Follow the diagonal line of cones in projected pixels. Keep the open
+// lane and nearby fields outside the target, even at the wider zoom.
+const targets=[
+  ...cones.map(([u,v])=>[...position(u,v,4),8]),
+  ...worksCrew.map(([u,v])=>[...position(u,v,7),14]),
+  ...worksLights.flatMap(([u,v])=>[4,15].map(z=>[...position(u,v,z),8])),
+  [...position(worksVan[0],worksVan[1],7),18],
+  [...position(-114,-539),11],
+];
+export function hitsRoadworks(x,y,scale){
+  return targets.some(([a,b,r])=>(x-a)**2+(y-b)**2<=Math.max(r,12/scale)**2);
+}
+
+export function drawRoadworks(ctx,signal,light=1,t=0,reduced=true){
+  if(signal==='off'||!visible(ctx,-126,-554))return;
   function mark(u,v,c,w,h,z=0){
     ctx.fillStyle=c;ctx.fillRect(...position(u,v,z),w,h);
   }
   function lightHead(u,v,dir) {
     const [x,y]=position(u,v);
-    const green=street.signal===dir;
+    const green=signal===dir;
     ctx.fillStyle='#232735';ctx.fillRect(x-5,y-1,10,3);ctx.fillRect(x-1,y-18,2,18);ctx.fillRect(x-3,y-20,6,12);
     ctx.fillStyle='#f5c53c';ctx.fillRect(x-3,y-4,6,3);
     ctx.fillStyle=green?'#662c2c':'#ff4b33';ctx.fillRect(x-2,y-19,4,3);
@@ -218,21 +236,19 @@ function works(ctx,street,light,t,reduced){
     mark(-110+Math.sin(i)*2,-566+i,'#926743',4,2,1);
   }
   for(let i=0;i<3;i++)mark(-114,-571+12*i,'#6aafbe',6,4,1);
-  for(let i=0;i<14;i++) {
-    const v=-612+8*i;
-    const u=-126+Math.max(0,2-i,i-11)*4;
+  for(const [u,v] of cones) {
     mark(u-2,v,'#313340',6,2);mark(u-1,v,'#f35a15',4,5,5);
     mark(u,v,'#fff6d5',2,2,5);mark(u,v,'#f57a13',2,2,7);
   }
-  drawLocalVehicle(ctx,[-117,-593,0,1],light,t,{kind:'van',length:24,colour:0,speed:0},reduced);
-  if(!reduced&&t%1.2<.42)mark(-117,-593,'#ffb42c',3,2,15);
-  worker(ctx,-116,-569,light,t,0,!reduced&&t%7<2?'wave':'stand',reduced);
-  worker(ctx,-111,-551,light,t,1,'talk',reduced);
-  lightHead(-104,-641,'S');lightHead(-148,-477,'N');
+  drawLocalVehicle(ctx,worksVan,light,t,{kind:'van',length:24,colour:0,speed:0},reduced);
+  if(!reduced&&t%1.2<.42)mark(worksVan[0],worksVan[1],'#ffb42c',3,2,15);
+  worker(ctx,...worksCrew[0],light,t,0,!reduced&&t%7<2?'wave':'stand',reduced);
+  worker(ctx,...worksCrew[1],light,t,1,'talk',reduced);
+  for(const head of worksLights)lightHead(...head);
 }
 export function drawStreet(ctx,road,village,light,front,t,reduced,pose) {
   const street=road.parish;
-  if(!front)works(ctx,street,light,t,reduced);
+  if(!front)drawRoadworks(ctx,street.signal,light,t,reduced);
   if(street.field.working&&village.minute>street.field.time-20){
     const beet=street.field.crop==='Beet';
     if(front!==beet){

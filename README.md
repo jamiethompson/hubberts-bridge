@@ -16,6 +16,7 @@ Open [http://127.0.0.1:43173/](http://127.0.0.1:43173/). The local server serves
 
 ## Work the crossing
 
+- Drag the map to pan. Double-click or pinch to switch between normal size and 2×.
 - **Timetable** lets you pick a date or replay a train’s approach. One real second advances the village clock by a minute. Use **Next train** to skip a quiet spell.
 - Switch off **Auto signals** to take charge. Clear the signal early enough for the keepers to close both gates. If traffic blocks the tracks, **Summon Alan** stops the queue. He slows down if you call him out too often.
 - Open the shift selector at the top left for three turn-based puzzles. Each shift keeps your best percentage of trains on time.

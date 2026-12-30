@@ -1,10 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mapZoom} from './game/map-zoom.mjs';
+import {bindMapClicks,mapZoom} from './game/map-zoom.mjs';
 import {diaryItems} from './game/diary.mjs';
 import {makeSchedules} from './game/schedules.mjs';
 import {makeClub} from './game/golf-club.mjs';
 import {parkPlaces} from './game/park.mjs';
+
+test('Double-clicks zoom once without selecting the map feature underneath',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const canvas=new EventTarget();
+  canvas.ownerDocument=new EventTarget();
+  const actions=[];
+  let moved=false,target='bus';
+  bindMapClicks(canvas,()=>!moved,()=>{
+    const selected=target;
+    return ()=>actions.push(selected);
+  },()=>actions.push('zoom'));
+  const fire=(type,detail=1,pointerType='mouse')=>canvas.dispatchEvent(
+    Object.assign(new Event(type),{button:0,detail,pointerType}));
+  fire('click');
+  target='walker';
+  t.mock.timers.tick(500);
+  assert.deepEqual(actions,['bus']);
+  fire('click');
+  t.mock.timers.tick(100);
+  fire('click',2);
+  fire('dblclick',2);
+  t.mock.timers.tick(500);
+  assert.deepEqual(actions,['bus','zoom']);
+  fire('click');
+  canvas.ownerDocument.dispatchEvent(new Event('pointerdown'));
+  moved=true;
+  fire('click');
+  fire('dblclick',2);
+  t.mock.timers.tick(500);
+  assert.deepEqual(actions,['bus','zoom']);
+  moved=false;
+  fire('click',1,'touch');
+  assert.deepEqual(actions,['bus','zoom','walker']);
+});
 
 test('Normal and double use whole device pixels, including odd and fractional map sizes',()=>{
   for(const [w,h] of [[320,194],[393,312.4],[411,362],[817,154],[1363,605.65],[3840,1980]]){

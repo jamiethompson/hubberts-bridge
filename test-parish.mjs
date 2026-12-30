@@ -11,6 +11,8 @@ import {diaryItems} from './game/diary.mjs';
 import {farmDay} from './game/fields.mjs';
 import {life,residents} from './game/residents.mjs';
 import {journeys} from './game/footfall.mjs';
+import {hitsRoadworks} from './game/street-art.mjs';
+import {position} from './game/geometry.mjs';
 const s=makeSchedules();
 function game(iso,seed=1){
   const v=makeVillage(null,iso,s.buses);
@@ -49,6 +51,18 @@ test('Date-specific works, clear periods and local permit imports',()=>{
   const inputs=[data,{...data,area_name:'Wrong Village'},{...data,status:'cancelled'},{...data,proposed_end_date:'2026-09-01'}];
   assert.deepEqual(parseWorks(inputs),[{start:'2027-03-02',end:'2027-03-09',ref:'abc-345'}]);
   assert.deepEqual(parseWorks(inputs.slice(1)),[]);
+});
+test('Roadworks targets cover the crew, van, excavation, cones and both lights at either zoom',()=>{
+  for(const scale of [1,1.5,2,4]){
+    const hit=(...point)=>hitsRoadworks(...position(...point),scale);
+    for(const point of [[-116,-569,15],[-111,-551,8],[-117,-593,10],[-113,-562],[-110,-536],
+      [-118,-612,6],[-126,-548,3],[-118,-508],[-104,-641,18],[-148,-477,18]]){
+      assert.ok(hit(...point),'Missed '+point+' at scale '+scale);
+    }
+    for(const point of [[-135,-550],[-95,-591],[-126,-675],[-126,-440]]){
+      assert.ok(!hit(...point),'Outside the works at '+point+' at scale '+scale);
+    }
+  }
 });
 test('Gauge uses upstream stage, timestamp order and relative trend',()=>{
   const item=(hour,value)=>({measure:'test/E1662-level-stage-i-15_min-mASD',dateTime:'2026-12-25T'+hour+':00:00Z',value});

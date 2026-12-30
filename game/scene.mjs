@@ -10,6 +10,7 @@ import {drawLooseDog} from './loose-dog.mjs';
 import {drawVerges} from './verges.mjs';
 import {drawErrands} from './errands.mjs';
 import {drawParking} from './parked.mjs';
+import {hitsRoadworks} from './street-art.mjs';
 import {drawLocalVehicle} from './local-vehicles.mjs';
 import {drawDrive} from './school-drive.mjs';
 import {driveway,shuttle} from './school-run.mjs';
@@ -27,7 +28,7 @@ import {drawPub,pubStatus} from './pub.mjs';
 import {drawNavigation} from './navigation.mjs';
 import {drawFields} from './fields.mjs';
 import { width, height, position, west, sceneryRegion } from './geometry.mjs';
-import {mapZoom} from './map-zoom.mjs';
+import {bindMapClicks,mapZoom} from './map-zoom.mjs';
 import { lamps } from './lamps.mjs';
 import { drawGates } from './crossing.mjs';
 import { makeTraffic, vehiclePose } from './traffic.mjs';
@@ -195,6 +196,8 @@ function semaphore(ctx, u, v, clear, light) {
 export async function createScene(onSelect, onRoadChange, showBuses) {
   const canvas = get('world');
   const map = get('map');
+  const worksButton = get('roadworks');
+  const [worksX,worksY] = position(-116,-561);
   const ctx = canvas.getContext('2d', { alpha: false });
   const [ground, front, lights, cabin, treeMask] = await Promise.all(
     ['ground', 'front', 'lights', 'cabin', 'golf-canopy'].map(loadImage),
@@ -495,6 +498,10 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     club.update(village,weather);
     track();
     locate();
+    const worksVisible=traffic.roadworks.signal!=='off'&&worksX>=originX&&worksX<originX+canvas.width&&
+      worksY>=originY&&worksY<originY+canvas.height;
+    if(worksButton.hidden===worksVisible)worksButton.hidden=!worksVisible;
+    if(traffic.roadworks.signal==='off'&&canvas.classList.contains('over-works'))canvas.classList.remove('over-works');
     const crew=traffic.crew;
     if (motion && motion.start == null && (motion.crossing ? crew.closed : traffic.readyToClose())) motion.start = timestamp;
     const elapsed = motion?.start == null ? 0 : Math.max(0, timestamp - motion.start);
@@ -629,11 +636,17 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     zoom = homeZoom;
     layout();
   }
-  function changeZoom(delta) {
+  function changeZoom(delta,anchor) {
     const target = delta > 0 ? 2 : homeZoom;
     if (zoom === target) return;
+    const oldScale=scale;
     zoom = target;
     layout();
+    // Keep the map point under the mouse fixed across both zoom levels.
+    if(anchor){
+      centreX=originX+canvas.width/2+anchor.offsetX*(1/oldScale-1/scale);
+      centreY=originY+canvas.height/2+anchor.offsetY*(1/oldScale-1/scale);
+    }
   }
   get('plus').onclick = () => changeZoom(1);
   get('minus').onclick = () => changeZoom(-1);
@@ -645,6 +658,11 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
     const [a, b] = [...pointers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
   }
+  function overWorks(event){
+    return !motion&&traffic.roadworks.signal!=='off'&&
+      hitsRoadworks(event.offsetX/scale+originX,event.offsetY/scale+originY,scale);
+  }
+  canvas.addEventListener('pointerleave',()=>canvas.classList.remove('over-works'));
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
@@ -654,11 +672,15 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
   });
   canvas.addEventListener('pointermove', (event) => {
     const prev = pointers.get(event.pointerId);
-    if (!prev) return;
+    if (!prev) {
+      if(event.pointerType!=='touch')canvas.classList.toggle('over-works',overWorks(event));
+      return;
+    }
     const dx = event.clientX - prev.x,
       dy = event.clientY - prev.y;
     if (!moved && Math.hypot(dx, dy) < 4) return;
     moved = true;
+    canvas.classList.remove('over-works');
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pointers.size > 1) {
       const current = gap();
@@ -673,10 +695,16 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
       invalidate();
     }
   });
-  canvas.addEventListener('pointercancel', (event) => pointers.delete(event.pointerId));
-  canvas.addEventListener('pointerup', (event) => {
+  canvas.addEventListener('pointercancel', (event) => {
     pointers.delete(event.pointerId);
-    if (moved || motion) return;
+    moved=true;
+  });
+  canvas.addEventListener('pointerup', (event) => pointers.delete(event.pointerId));
+  // On touchscreens a click follows pointerup. Opening a dialog before
+  // that click can send it to the new backdrop and immediately close it.
+  bindMapClicks(canvas,()=>!moved,actionAt,event=>changeZoom(zoom===homeZoom?1:-1,event));
+  function actionAt(event) {
+    if (motion) return;
     const x = event.offsetX / scale + originX - width / 2;
     const y = event.offsetY / scale + originY - height / 2 + 10;
     const u = x / 2 - y,
@@ -686,27 +714,28 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
       const d=distance(person.pose);
       return d<best.d?{d,person}:best;
     },{d:Math.max(6,12/scale)});
-    if(closest.person) return follow(closest.person.person.id);
+    if(closest.person) return ()=>follow(closest.person.person.id);
     if(!options.reduce&&v< -315&&u< -180&&club.day){
       for(const g of club.day.groups){
         const frame=groupFrame(g,village.minute);
         if(frame?.actors.some(a=>(a.kind==='golfer'||a.kind==='buggy')&&distance(a.pose)<Math.max(7,10/scale)))
-          return watchGolf(g.slot);
+          return ()=>watchGolf(g.slot);
       }
     }
     const {car,plan,phase}=traffic.school;
     if(plan&&!options.reduce&&phase!=='away'&&distance(car?vehiclePose(car.lane,car):driveway)<16)
-      return watchSchool();
+      return watchSchool;
     const railCoach=traffic.rail.plan.runs.find(r=>{
       const car=village.replacements?.record(r.train)?.car;
       return car&&distance(vehiclePose(car.lane,car),9)<23;
     });
-    if(railCoach)return railCoach.stop?showBuses():onSelect(railCoach.train.platform);
+    if(railCoach)return railCoach.stop?showBuses:()=>onSelect(railCoach.train.platform);
     if( Object.values(stops).some(s=>distance(s.at,10)<10) ||
-        village.buses().some(b=>distance(vehiclePose(b.lane,b),9)<21)) return showBuses();
+        village.buses().some(b=>distance(vehiclePose(b.lane,b),9)<21)) return showBuses;
+    if(overWorks(event))return ()=>worksButton.click();
     const p = v < 0 ? 2 : 1;
-    if (Math.abs(u - stop[p]) < 77 && Math.abs(v) < 32) onSelect(p);
-  });
+    if (Math.abs(u - stop[p]) < 77 && Math.abs(v) < 32) return ()=>onSelect(p);
+  }
   canvas.addEventListener(
     'wheel',
     (event) => {

@@ -34,6 +34,7 @@ import { busCalendarSources } from './bus-week.mjs';
 import { railTime, compactDestination } from './rail.mjs';
 import { timetableSource, publicSource, workingSource, holidaySource } from './rail-week.mjs';
 import { drawLocal } from './local-people.mjs';
+import {drawRoadworks} from './street-art.mjs';
 import { drawBus } from './local-bus.mjs';
 import { width, height } from './geometry.mjs';
 import { drawProfile } from './trains.mjs';
@@ -690,6 +691,7 @@ function help() {
     <p>Leave <strong>Auto signals</strong> on to watch or switch it off to work the box. Use <strong>Next train</strong> to skip a quiet spell. Clear the signal early in the ten-minute approach. Alan and Keith have to get downstairs and swing the gates by hand. Allow extra time when Alan is working alone.</p>
     <p>Tap a train in the timetable to replay its approach. On-time scoring uses each train’s working departure or passing time. Replaying a train replaces its last result. Each date has its own score. This device remembers the previous 30 scored dates.</p>
     <p><strong>Short shifts</strong> are still available from the top left. These are turn-based puzzles with fictional schedules.</p>
+    <p>Drag the map to pan. Double-click or pinch to switch between normal size and 2×.</p>
     <p>Tap the <strong>radio</strong> in the top bar or press R. A preset starts the stream. Drag the dial to change station. Hide the radio to keep listening while you play, or press <strong>Stop</strong> to disconnect.</p>
     <p>Beat your best <strong>on-time percentage</strong> for each shift. A late departure counts against your score, but you can always finish.</p>
     <p>Select a train and <strong>Clear signal</strong> by the time shown. A two-minute move at 10:00 leaves the box busy until 10:02. Check the <strong>Timetable</strong> for arrivals and deadlines.</p>
@@ -704,6 +706,43 @@ function help() {
     <p class="small">Keys · 1 or 2 to select, Enter to dispatch, W to wait, Z to undo, T for the timetable.</p>
     <button class="primary" data-action="close">Got it</button>`,
   );
+}
+function roadworksDetails(){
+  const {site,signal}=scene.traffic.roadworks;
+  if(!site||signal==='off')return;
+  const {permit}=site;
+  const bundled=permit===notice;
+  const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+  open('Roadworks',`
+    <div class="works-intro">
+      <canvas id="works-picture" width="124" height="78" aria-hidden="true"></canvas>
+      <div><strong>Langrick Road</strong><small>B1192 · Hubberts Bridge</small></div>
+    </div>
+    <p>${bundled?'<strong>Anglian Water</strong> has a permit for utility repairs and maintenance. It allows temporary traffic lights during the works.':
+      'An <strong>imported permit</strong> lists temporary traffic lights on this stretch of Langrick Road.'}</p>
+    <dl class="works-permit">
+      <dt>Start date</dt><dd>${date.format(Date.parse(permit.start))}</dd>
+      <dt>Planned end</dt><dd>${date.format(Date.parse(permit.end))}</dd>
+      <dt>Reference</dt><dd id="works-ref"></dd>
+    </dl>
+    ${bundled?`<a href="${notice.url}" target="_blank" rel="noopener noreferrer">View permit on StreetGuide</a>`:''}
+    <section class="local-info">
+      <div class="works-clock">In the game <time id="works-time"></time></div>
+      <strong id="works-signal"></strong>
+      <small>The crew, site layout and signal timings are simulated.</small>
+    </section>`,'roadworks');
+  text(get('works-ref'),permit.ref);
+  const picture=get('works-picture');
+  scene.preview([-122,-563,6],picture,1,village.iso,village.minute);
+  drawRoadworks(picture.getContext('2d'),signal);
+  refreshRoadworks();
+}
+function refreshRoadworks(){
+  const {signal}=scene.traffic.roadworks;
+  text(get('works-time'),dateName(village.iso,'short')+' · '+clock(village.minute));
+  const label={N:'Northbound traffic has a green light',S:'Southbound traffic has a green light',
+    clear:'Both lights are red while the lane clears',off:'Temporary lights are off'};
+  text(get('works-signal'),label[signal]);
 }
 function weatherDetails(){
   open('Hubberts Bridge',`
@@ -836,6 +875,7 @@ get('police').onclick = () => {
   if (!busy && (rail.active || state.outcome === 'playing') && scene.traffic.call()) showJunction();
 };
 get('weather').onclick = weatherDetails;
+get('roadworks').onclick = roadworksDetails;
 get('help').onclick = help;
 get('settings').onclick = settings;
 get('shifts').onclick = showShifts;
@@ -944,6 +984,7 @@ function refreshVillage() {
   }
   if(dialog.open && modal==='buses' && (changed || shownBuses!==village.calls || shownServices!==rail.services))return buses();
   if(dialog.open && modal==='feeds')refreshFeeds();
+  if(dialog.open && modal==='roadworks')refreshRoadworks();
   if(dialog.open && modal==='sources'){
     if(changed)showCalendar();
     if(get('gauge-source').textContent!==gaugeText(village))get('gauge-source').textContent=gaugeText(village);

@@ -28,7 +28,7 @@ import {boatDay,drawNavigation} from './navigation.mjs';
 import {drawLocalVehicle} from './local-vehicles.mjs';
 import {drawLocal} from './local-people.mjs';
 import {vehiclePose} from './traffic.mjs';
-import {wheelie,drawBinCheck} from './street-art.mjs';
+import {wheelie,drawBinCheck,drawRoadworks} from './street-art.mjs';
 import {drawBus} from './local-bus.mjs';
 import {journeys} from './footfall.mjs';
 import {calendarDay,dateName,validDate} from './dates.mjs';
@@ -307,12 +307,5 @@ export function thumbnail(canvas,item,scene,residents){
     vehicle('lorry',39,u-19,-103,1,1,0);vehicle('estate',23,u+22,-103,2,1,0);
     vehicle('van',24,u+3,-85,0,-1,0);
   }
-  if(kind==='works'){
-    vehicle('van',24,-117,v-10);
-    for(let n=0;n<7;n++){
-      const x=45+n*6,y=28+n*3;
-      ctx.fillStyle='#fa621f';ctx.fillRect(x,y,5,5);
-      ctx.fillStyle='#fff';ctx.fillRect(x+1,y+1,3,1);
-    }
-  }
+  if(kind==='works')drawRoadworks(ctx,'N');
 }

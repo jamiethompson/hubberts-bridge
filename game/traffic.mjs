@@ -319,6 +319,7 @@ export function makeTraffic(notify,random=Math.random) {
       return changed;
     },
     refreshWorks(){road.parish.refreshWorks();},
+    get roadworks(){return road.parish;},
     chooseDate(date){
       const previous=village.iso;
       rail.chooseDate(date,road);

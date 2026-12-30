@@ -262,7 +262,17 @@ h1 { font-size: 1.43rem; letter-spacing: 0; font-weight: 720; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 #map { flex: 1; position: relative; overflow: hidden; min-height: 195px; isolation: isolate; background: #354d55; user-select: none; }
 #world { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; }
+#world.over-works { cursor: pointer; }
 #world:active { cursor: grabbing; }
+#roadworks {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 12px;
+}
+#roadworks:not(:focus-visible) { opacity: 0; pointer-events: none; }
 #shifts { position: absolute; left: max(var(--pad),env(safe-area-inset-left)); top: 22px; padding: 0 15px; min-height: 46px; gap: 13px; z-index: 1; }
 #shifts svg { color: #b4c3d3; width: 16px; height: 16px; }
 .shift-id { color: var(--accent); font-weight: 700; border-right: 1px solid #ffffff30; padding-right: 13px; }
@@ -404,6 +414,22 @@ h2 { font-size: 1.32rem; letter-spacing: 0; }
 
 .forecast { font-size: 1.6rem; letter-spacing: 0; font-weight: 680; }
 .sky-fact { color: var(--muted); }
+.works-intro { display: flex; align-items: center; gap: 16px; }
+.works-intro canvas { width: 32%; clip-path: var(--steps); }
+.works-intro strong { font-size: 1.15rem; }
+.works-intro small { display: block; margin-top: 4px; }
+.works-permit {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  gap: 10px;
+  margin: 0;
+  padding-block: 14px;
+  border-block: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: .92rem;
+}
+.works-permit dd { margin: 0; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+.works-clock { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--accent); }
 @media (hover:hover) {
   :is(#junction,.week-tools button,.village-now button):hover { background-color: #ffffff12; }
 }

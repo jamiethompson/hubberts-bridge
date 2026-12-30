@@ -11,3 +11,27 @@ export function mapZoom(w,h,dpr,level,minRows=0,minCols=0){
   const cols=Math.ceil(w/scale),rows=Math.ceil(h/scale);
   return {zoom,scale,cols,rows};
 }
+
+// Resolve the hit immediately, before a walker or bus can move. Only
+// defer its action while a second mouse click could turn it into a zoom.
+export function bindMapClicks(canvas,canClick,actionAt,toggleZoom){
+  let pending;
+  const cancel=()=>clearTimeout(pending);
+  canvas.ownerDocument.addEventListener('pointerdown',cancel);
+  canvas.ownerDocument.addEventListener('keydown',cancel);
+  canvas.addEventListener('wheel',cancel,{passive:true});
+  canvas.addEventListener('click',event=>{
+    cancel();
+    if(event.button!==0||!canClick()||event.detail>1)return;
+    const action=actionAt(event);
+    if(!action)return;
+    if(event.pointerType==='touch'||event.detail===0)return action();
+    pending=setTimeout(action,320);
+  });
+  canvas.addEventListener('dblclick',event=>{
+    cancel();
+    if(event.button!==0||!canClick())return;
+    event.preventDefault();
+    toggleZoom(event);
+  });
+}
