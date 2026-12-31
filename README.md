@@ -34,7 +34,9 @@ New Commons divisions can bring travellers to Boardsides. A new Lords division s
 
 Click the radio in the top bar or press **R**. The default preset, [Birdsong.fm](https://www.birdsong.fm/), plays nature sounds and shows **Internet Radio** beneath its name. Other presets include [Story time](https://ebitradio.co.uk/stories) from Boston’s EB IT Radio, Endeavour FM, Lincs Sound, Magna Radio and BBC Radio Lincolnshire. Drag the dial or use the arrows to change station.
 
-The radio connects directly to the station over the internet when you start playback. It follows real time, even if you skip to the next train. Close the panel to keep listening or press **Stop** to disconnect. Your browser remembers the preset and volume. Sound stays off until you start it again.
+Each time the game opens, the radio tunes to your last station at **1% volume**, starting with Birdsong.fm on a first visit. If your browser blocks autoplay, click, tap or press a key in the game to start listening. The panel stays closed until you open it.
+
+The radio streams directly from the station in real time, even if you skip to the next train. Close the panel to keep listening or press **Stop** to disconnect. Volume changes last for the current session.
 
 You’ll hear soft static while the radio tunes in. If the display says **No signal**, the static continues. Tap the same preset to retry, choose another station or press **Stop**.
 

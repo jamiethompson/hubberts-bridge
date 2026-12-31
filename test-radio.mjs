@@ -38,18 +38,24 @@ function setup(storage, {nativeHls = true, loadHls, setHiss} = {}) {
   return {radio, streams, get view() { return view; }};
 }
 
-test('Birdsong.fm is the silent default unless a saved station is available', () => {
+test('Start on Birdsong.fm or the saved preset at 1% regardless of previous volume', () => {
   const fresh = setup();
   assert.equal(stations[fresh.view.index].id, 'birds');
   assert.equal(stations[fresh.view.index].name, 'Birdsong.fm');
   assert.equal(stations[fresh.view.index].station, 'Internet Radio');
-  assert.equal(fresh.streams.length, 0);
+  fresh.radio.toggle();
+  assert.equal(fresh.streams[0].volume,.01);
+  assert.equal(fresh.streams[0].src,stations[0].url);
+  fresh.radio.stop();
   const saved = setup({getItem:() => '{"station":"story"}'});
   assert.equal(stations[saved.view.index].id, 'story');
-  assert.equal(saved.streams.length, 0);
+  saved.radio.toggle();
+  assert.equal(saved.streams[0].src,stations[1].url);
+  assert.equal(saved.streams[0].volume,.01);
+  saved.radio.stop();
   const removed = setup({getItem:() => '{"station":"kids","volume":27}'});
   assert.equal(stations[removed.view.index].id, 'birds');
-  assert.equal(removed.view.volume, 27);
+  assert.equal(removed.view.volume, 1);
   assert.equal(removed.streams.length, 0);
 });
 
@@ -180,7 +186,7 @@ test('Only the current station can fade the hiss. Failed loads retain it until S
   const session=setup(null,{setHiss:(level,fade)=>levels.push([level,fade])});
   const {radio,streams}=session;
   radio.toggle();
-  assert.deepEqual(levels.at(-1),[.4,false]);
+  assert.deepEqual(levels.at(-1),[.01,false]);
   radio.setVolume(27);
   assert.deepEqual(levels.at(-1),[.27,false]);
   radio.mute();
@@ -256,7 +262,7 @@ test('The receiver reuses one static loop and retuning cancels an unfinished fad
   assert.equal(starts,1);
 });
 
-test('Station and volume persist without autoplay. Mute follows tuning, and zero volume can be unmuted', () => {
+test('Only the preset persists. Mute follows tuning, and zero volume can be unmuted', () => {
   let data;
   const storage = {getItem:() => data, setItem:(_, value) => { data = value; }};
   const {radio, streams} = setup(storage);
@@ -272,7 +278,7 @@ test('Station and volume persist without autoplay. Mute follows tuning, and zero
   radio.stop();
   const restored = setup(storage);
   assert.equal(restored.view.index, 1);
-  assert.equal(restored.view.volume, 27);
+  assert.equal(restored.view.volume, 1);
   assert.equal(restored.streams.length, 0);
   restored.radio.setVolume(0);
   assert(restored.view.muted);
@@ -288,7 +294,50 @@ test('Blocked or stale storage cannot break playback or substitute a stream addr
     const {radio, streams} = setup(storage);
     radio.tune(0, true);
     assert.equal(streams[0].src, stations[0].url);
-    assert.equal(streams[0].volume, .4);
+    assert.equal(streams[0].volume, .01);
+    radio.stop();
+  }
+});
+
+test('A blocked autoplay waits quietly for one interaction, then honours current controls',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const hiss=[];
+  const session=setup(null,{setHiss:value=>hiss.push(value)});
+  const {radio,streams}=session;
+  radio.toggle();
+  streams[0].reject(new DOMException('Needs a gesture','NotAllowedError'));
+  await Promise.resolve();
+  t.mock.timers.tick(16000);
+  assert.equal(session.view.state,'pending');
+  assert.equal(hiss.at(-1),0);
+  assert.ok(streams[0].released);
+  radio.setVolume(12);
+  radio.mute();
+  radio.resume();
+  radio.resume();
+  assert.equal(streams.length,2);
+  assert.equal(streams[1].volume,.12);
+  assert.equal(streams[1].muted,true);
+  streams[1].onplaying();
+  streams[0].onerror();
+  radio.resume();
+  assert.equal(session.view.state,'live');
+  assert.equal(streams.length,2);
+  radio.stop();
+});
+
+test('Stopping or retuning beats a blocked autoplay, including late rejections', async()=>{
+  for(const late of [true,false])for(const stop of [true,false]){
+    const {radio,streams}=setup();
+    radio.toggle();
+    const reject=()=>streams[0].reject(new DOMException('Blocked','NotAllowedError'));
+    if(!late){reject();await Promise.resolve();}
+    if(stop)radio.toggle();
+    else radio.step(1);
+    if(late){reject();await Promise.resolve();}
+    radio.resume();
+    assert.equal(streams.length,stop?1:2);
+    if(!stop)assert.equal(streams[1].src,stations[1].url);
     radio.stop();
   }
 });

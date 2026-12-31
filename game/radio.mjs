@@ -13,19 +13,19 @@ export const stations = [
 
 const importHls = () => import('https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.light.min.mjs');
 const key = 'hubberts-bridge:radio';
-const defaultVolume = 40;
+const defaultVolume = 1;
 const validVolume = n => Number.isInteger(n) && n >= 0 && n <= 100;
 export function createRadio(render, {makeAudio = () => new Audio(), storage, loadHls = importHls, setHiss = tuningHiss()} = {}) {
   let saved;
   try { saved = JSON.parse(storage?.getItem(key)); } catch {}
   let index = Math.max(0, stations.findIndex(s => s.id === saved?.station));
-  let volume = validVolume(saved?.volume) ? saved.volume : defaultVolume;
+  let volume = defaultVolume;
   let state = 'ready', muted = false, audio, timer, hls;
   // With no signal the stream is released, but the receiver is still on.
   const powered = () => state !== 'ready';
 
   function save() {
-    try { storage?.setItem(key, JSON.stringify({station:stations[index].id, volume})); } catch {}
+    try { storage?.setItem(key, JSON.stringify({station:stations[index].id})); } catch {}
   }
   function update() {
     const silent = muted || volume === 0;
@@ -107,7 +107,16 @@ export function createRadio(render, {makeAudio = () => new Audio(), storage, loa
         stream.src = url;
       }
       await stream.play();
-    } catch { failed(); }
+    } catch (error) {
+      if (audio !== stream) return;
+      // A browser can reject autoplay before it even checks the station.
+      // Release this attempt, including any HLS loader and timeout.
+      if (error?.name === 'NotAllowedError') {
+        release();
+        state = 'pending';
+        update();
+      } else failed();
+    }
   }
   function tune(next, start = powered()) {
     const target = (next + stations.length) % stations.length;
@@ -123,7 +132,6 @@ export function createRadio(render, {makeAudio = () => new Audio(), storage, loa
     muted = false;
     volume = value;
     applyVolume();
-    save();
     update();
   }
   function mute() {
@@ -133,7 +141,10 @@ export function createRadio(render, {makeAudio = () => new Audio(), storage, loa
     update();
   }
   update();
-  return {stop, toggle:() => powered() ? stop() : play(), tune, step:delta => tune(index + delta), setVolume, mute};
+  function resume() {
+    if (state === 'pending') play();
+  }
+  return {stop, resume, toggle:() => powered() ? stop() : play(), tune, step:delta => tune(index + delta), setVolume, mute};
 }
 
 // Leave the beginning readable, step across the excess in whole pixels,
@@ -187,7 +198,7 @@ export function setupRadio(options) {
     return preset;
   });
   dial.max = stations.length - 1;
-  const status = {ready:'Ready', tuning:'Tuning…', live:'On air', error:'No signal'};
+  const status = {ready:'Ready', pending:'Tap to start', tuning:'Tuning…', live:'On air', error:'No signal'};
   function render({index, state, active, volume, muted}) {
     const {name, station} = stations[index];
     button.dataset.state = panel.dataset.state = state;
@@ -219,6 +230,16 @@ export function setupRadio(options) {
   let storage;
   try { storage = window.localStorage; } catch {}
   const player = createRadio(render, {storage});
+  player.toggle();
+  // A click bubbles after the controls, so Stop and changes of station win.
+  document.addEventListener('click', player.resume);
+  document.addEventListener('pointerup', event => {
+    if (!panel.contains(event.target)) player.resume();
+  });
+  document.addEventListener('keydown', event => {
+    if (!event.repeat && !event.metaKey && !event.altKey && !event.ctrlKey &&
+        !panel.contains(event.target)) player.resume();
+  });
   get('prev').onclick = () => player.step(-1);
   get('next').onclick = () => player.step(1);
   get('play').onclick = player.toggle;
