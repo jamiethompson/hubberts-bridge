@@ -4,6 +4,9 @@ Work the manual level crossing at [Hubberts Bridge](https://en.wikipedia.org/wik
 
 **[Play Hubberts Bridge in your browser](https://jamiethompson.github.io/hubberts-bridge/)**
 
+<img width="1024" height="604" alt="image" src="https://github.com/user-attachments/assets/6528be34-30a0-4617-93d3-73cc74938713" />
+
+
 ## Play locally
 
 Use Node.js 24 with npm. The game includes its artwork, fonts and timetables. You can play and run the standard checks without installing any packages.
