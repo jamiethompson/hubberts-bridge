@@ -58,6 +58,13 @@ console.log('Checked '+count+' lit pixels against the visible glass and lamp hea
 // Verify the new approaches on the composed daytime map, including the
 // native pixels underneath the parked Fiesta and the gap in the field hedge.
 const sample=(x,y)=>rgb(day,4*(y*(width+west)+west+x));
+// Both roofs sit in front of the Wheatsheaf's cream side extension.
+for(const [x,y,tiles] of [[926,899,[0x515b61,0x737f83]],[942,923,[0xa3472e,0xcf7245]]]){
+  for(let i=x-4;i<=x+4;i++){
+    assert.ok(tiles.includes(sample(i,y)),'Pub wall over roof at '+[i,y]);
+    assert.equal(night[4*(y*(width+west)+west+i)+3],0,'Pub light over roof at '+[i,y]);
+  }
+}
 function amount(x,y,w,h,colours){
   let n=0;
   for(let a=x;a<x+w;a++)for(let b=y;b<y+h;b++)if(colours.includes(sample(a,b)))n++;

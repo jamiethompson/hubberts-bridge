@@ -288,10 +288,11 @@ export function south(t){
   hedge(-395, 177, 192, 0);
   tree(-166, 180);
   // The white inn and its older red brick neighbours share a forecourt.
+  // The two nearer roofs hide the inn’s side extension and its windows.
+  inn(-279, 188);
   barn(-373, 181, 74, 35, 27, true);
   barn(-390, 220, 69, 33, 29);
   for (let i = 0; i < 6; i++) line([-336 + 14 * i, 252], [-336 + 14 * i, 274], '#dad4b9');
-  inn(-279, 188);
   lamp(-342, 261, 0);
   bush(-283, 277);
   hedge(-352, 281, 53, 0);
