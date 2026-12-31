@@ -317,11 +317,12 @@ function updateRoadControls(playable) {
       : held
         ? 'Let traffic cross again'
         : 'Ask the keeper to stop traffic until the next crossing move');
-  control(get('police'),busy || !playable || !canCall,attending
+  // A short shift's Clear move stays busy until the vehicles have moved.
+  control(get('police'),!canCall || (!playable && !busy),attending
     ? 'Police already attending'
     : canCall
       ? 'Request a traffic patrol at the junction'
-      : 'Available for sustained queues or a minor shunt');
+      : 'Available if the keeper cannot clear a serious blockage on the tracks');
   text(get('call-label'),road.onScene ? 'On scene' : attending ? 'Police sent' : 'Call police');
 }
 function blockedMove(action) {
@@ -698,7 +699,7 @@ function help() {
     <p>Tap the <strong>track status</strong> to watch the A1121 junction. Queues can spill onto the rails. Platform 1 departures and incoming Platform 2 trains need the gates shut.</p>
     <p><strong>Summon Alan</strong> sends the crossing keeper out to stop traffic. Call him out too often and he slows down. He catches his breath back in the signal box. The road reopens after the next crossing move.</p>
     <p>If a car gets stuck, wait for a gap or call Alan to wave the driver off the tracks. In short shifts this costs a minute.</p>
-    <p><strong>Call police</strong> when queues build up or a shunt blocks the junction. A patrol takes a few seconds to arrive. Injury collisions and vehicle fires bring emergency services automatically.</p>
+    <p>Summon Alan first. <strong>Call police</strong> becomes available only if traffic stays stuck on the tracks after the keeper tries to clear a serious queue. Injury collisions and vehicle fires bring emergency services automatically.</p>
     <p>In short shifts, <strong>Wait</strong> advances the shift clock. <strong>Undo</strong> rewinds a timetable move. Road traffic keeps running.</p>
     <p>Open <strong>Village → Diary</strong> to visit a bin round, the harvest or New Year’s Eve. Tap Return in the diary to go back to your original date and time.</p>
     <p>Open <strong>Village</strong> to follow a local or watch a bus. Tap a person or the red Shuttle on the school run to follow them. Drag to stop following. Bus delays do not affect the rail score.</p>
@@ -872,7 +873,7 @@ get('hold').onclick = () => {
   scene.traffic.hold();
 };
 get('police').onclick = () => {
-  if (!busy && (rail.active || state.outcome === 'playing') && scene.traffic.call()) showJunction();
+  if ((rail.active || busy || state.outcome === 'playing') && scene.traffic.call()) showJunction();
 };
 get('weather').onclick = weatherDetails;
 get('roadworks').onclick = roadworksDetails;

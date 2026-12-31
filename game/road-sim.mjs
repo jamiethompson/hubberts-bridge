@@ -13,6 +13,7 @@ import { makeGateCrew } from './gate-crew.mjs';
 // along a lane, zero at the A1121 crossroads. The rails are 94 units south.
 const dirs = ['E', 'W', 'N', 'S'];
 const gate = { N: -135, S: 53 };
+const patrolQueue = 4, patrolWait = 4; // Vehicles and stationary seconds after the keeper waves.
 const stop = { E: -111, W: -111, S: -54, N: -30 };
 const reopensAt = (i) => i.end - (i.kind === 'shunt' ? 1.5 : 0);
 const lengths = { patrol: 23, shunt: 24, injury: 45, rescue: 62 };
@@ -119,7 +120,7 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
     incident,
     setup,
     held = false;
-  let blockedTime = 0,
+  let stalledCar, stalledTime = 0,
     flow = 'A',
     changeAt = gap(),
     closing = false;
@@ -185,6 +186,17 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
   const readyToClose = () => !occupied() && !waitingForWave();
   const stranded = (c) => nearRail('N', c) && c.s > -86 && c.speed < 12;
   const blocked = () => !held && !closing && !cordon() && lanes.N.some(stranded);
+  // A hold makes blocked() false before the tracks are actually clear.
+  // Count only a continuous standstill after the keeper's first wave.
+  function trackClearance(dt) {
+    let car;
+    if (held && keeper.requested && !waitingForWave() && !cordon()) {
+      car = lanes.N.find(c => nearRail('N', c) && c.speed < 1)
+        ?? lanes.S.find(c => nearRail('S', c) && c.speed < 1);
+    }
+    stalledTime = car && car === stalledCar ? stalledTime + dt : 0;
+    stalledCar = car;
+  }
   function queued(d) {
     let count=0;
     for(const c of lanes[d])if(c.s<0 && c.speed<14)count++;
@@ -195,12 +207,12 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
       s = queued('S');
     const attending =
       !!incident && incident.age >= 0 && (incident.kind !== 'shunt' || incident.calledAt != null);
-    const canCall = incident
+    const canCall = held && stalledTime >= patrolWait && n + s >= patrolQueue && (incident
       ? incident.kind === 'shunt' &&
         incident.calledAt == null &&
         incident.age >= 0 &&
         incident.age < incident.end - 10
-      : !setup && elapsed >= cooldown && !held && !closing && (blockedTime > 1.2 || n + s >= 6);
+      : !setup && elapsed >= cooldown);
     const onScene =
       attending &&
       incident.age >=
@@ -236,6 +248,7 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
     if (incident) incident.autoHeld = false;
     stoppedCar = force && blocked() ? lanes.N.find(stranded) : null;
     held = force || !held;
+    stalledTime = 0;
     if (held && !keeper.requested) {
       // Fix the pace for the whole trip. Count only successful new call-outs.
       keeper.pace = 1 / (1 + keeper.fatigue);
@@ -247,6 +260,7 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
   }
   function release() {
     crew.reset();
+    stalledTime = 0;
     held = false;
     keeper.requested = false;
     stoppedCar = null;
@@ -394,6 +408,9 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
         if(!isMain)halt(school.limit(c,d));
         if(d==='N' && holdN)halt(374-extra(c));
         if(d==='S' && holdS)halt(-556-extra(c));
+        // Drivers keep clear of a shunt until an officer takes charge.
+        // Alan can stop new arrivals, but cannot wave cars into the crash site.
+        if(d==='N' && closed && incident.kind==='shunt' && !incident.assisted)halt(-38);
         if (closed || setup) halt(stop[d] - (isMain ? extra(c) : 0));
         if (c.kind==='bus' && !c.left) halt(c.haltAt);
         if (turning(c)) {
@@ -438,7 +455,7 @@ export function makeRoad(random = Math.random, village, collisionDelay = crashDe
       lanes[turn.lane].push(turn);
       lanes[turn.lane].sort((a,b)=>b.s-a.s);
     }
-    blockedTime = blocked() ? blockedTime + dt : 0;
+    trackClearance(dt);
   }
   function update(dt, stopTraffic = false) {
     if(stopTraffic && !closing && !keeper.requested) keeper.pace=1/(1+keeper.fatigue);

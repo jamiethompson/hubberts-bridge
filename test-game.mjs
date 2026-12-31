@@ -57,27 +57,77 @@ test('Crossing is required by P1 departures or new P2 arrivals only', () => {
 function reachQueue(r) {
   for (let step = 0; step < 120; step++) {
     const s = r.status();
-    if (s.blocked && s.n > 0 && s.s > 0 && s.canCall) return;
+    if (s.blocked && s.n > 0 && s.s > 0) return;
     r.update(0.1);
   }
   assert.fail('The opening traffic wave should produce a manageable queue');
 }
-test('Queues form on both approaches even with open gates, a patrol frees the crossing', () => {
+test('Ordinary queues and a blockage Alan clears unaided never need a patrol', () => {
   const r = makeRoad(() => 0.5);
   reachQueue(r);
-  const s = r.status();
-  assert.ok(s.n > 0 && s.s > 0 && s.blocked && s.occupied);
-  assert.equal(r.hold(), false);
-  assert.ok(r.callPolice());
+  assert.ok(r.status().occupied);
   assert.equal(r.callPolice(), false);
-  assert.equal(r.status().onScene, false);
-  r.update(7.5);
-  assert.equal(r.keeper.progress, 0);
-  assert.equal(r.keeper.fatigue, 0);
-  assert.equal(r.status().onScene, true);
-  assert.equal(r.status().occupied, false);
-  r.update(16);
-  assert.equal(r.status().attending, false);
+  assert.ok(r.hold(true));
+  for (let tick = 0; tick < 650; tick++) {
+    r.update(.1);
+    assert.equal(r.status().canCall, false);
+  }
+  assert.equal(r.occupied(), false);
+  assert.ok(r.status().n + r.status().s >= 6);
+});
+
+function reachShunt() {
+  const r = makeRoad(() => .2, undefined, () => 15);
+  for (let i=0; i<380 && !r.status().report; i++) r.update(.1);
+  assert.equal(r.status().report.kind,'shunt');
+  assert.equal(r.callPolice(),false);
+  assert.ok(r.status().blocked);
+  return r;
+}
+
+test('A stalled pair without a substantial queue does not warrant police', () => {
+  const r = reachShunt();
+  r.lanes.N.splice(r.lanes.N.findIndex(car => car.s <= -135));
+  r.lanes.S.length = 0;
+  r.hold(true);
+  r.update(8);
+  assert.ok(r.occupied());
+  assert.equal(r.status().n,2);
+  assert.equal(r.callPolice(),false);
+});
+
+test('A shunt only warrants a call if a car stays stuck after Alan waves', () => {
+  const r = reachShunt();
+  r.keeper.fatigue=1;
+  r.hold(true);
+  r.update(6);
+  assert.ok(r.occupied());
+  assert.equal(r.callPolice(),false,'walking time must not count towards the stall');
+  r.update(3);
+  assert.ok(r.status().canCall);
+  assert.ok(r.callPolice());
+  assert.equal(r.callPolice(),false);
+  r.update(7);
+  assert.ok(r.status().onScene);
+  assert.equal(r.occupied(),false);
+});
+
+test('Movement and a fresh clearance attempt each reset the police wait', () => {
+  const r = reachShunt();
+  r.hold(true);
+  r.update(5);
+  const car=r.lanes.N.find(c=>c.s > -135 && c.s < -57);
+  assert.ok(car);
+  car.s -= 6;
+  r.update(2);
+  assert.equal(r.status().canCall,false);
+  r.update(3);
+  assert.ok(r.status().canCall);
+  r.release();
+  assert.equal(r.status().canCall,false);
+  r.hold(true);
+  r.update(1);
+  assert.equal(r.status().canCall,false);
 });
 test('Preventive and paid holds both protect the tracks', () => {
   for (const paid of [true, false]) {
@@ -134,16 +184,14 @@ test('A quiet start and a recovery period still apply at the earliest possible r
     assert.equal(r.incident,null);
   }
 });
-test('Minor obstructions accept one call. Serious incidents bring help and keep traffic held until recovery', () => {
+test('Serious incidents bring help and keep traffic held until recovery', () => {
   for (const [chance, kind] of [
-    [0.2, 'shunt'],
     [0.82, 'injury'],
     [0.97, 'rescue'],
   ]) {
     const r = makeRoad(() => chance, undefined, () => 15);
     for (let i = 0; i < 380 && !r.status().report; i++) r.update(0.1);
     assert.equal(r.status().report?.kind, kind);
-    assert.equal(r.callPolice(), kind === 'shunt');
     assert.equal(r.callPolice(), false);
     r.update(9);
     assert.ok(r.status().cordon && !r.occupied());
