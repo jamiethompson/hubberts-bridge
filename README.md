@@ -4,8 +4,7 @@ Work the manual level crossing at [Hubberts Bridge](https://en.wikipedia.org/wik
 
 **[Play Hubberts Bridge in your browser](https://jamiethompson.github.io/hubberts-bridge/)**
 
-<img width="1024" height="604" alt="image" src="https://github.com/user-attachments/assets/6528be34-30a0-4617-93d3-73cc74938713" />
-
+<img width="1071" height="718" alt="image" src="https://github.com/user-attachments/assets/798dc429-a659-4846-99b4-a0b39a27f139" />
 
 ## Play locally
 
