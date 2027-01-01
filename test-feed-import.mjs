@@ -138,6 +138,26 @@ test('Each bus timetable period needs both directions, even with duplicates and 
   }
 });
 
+test('Coverage follows the newest active timetable through overlapping end dates',()=>{
+  const [outbound,inbound]=patterns.filter(r=>r.route==='36');
+  const check=rows=>validTimetable('36',{time:Date.now(),rows});
+  // The outgoing pattern has no end date. Both journeys are replaced
+  // before the old inbound service expires.
+  const old=[outbound,{...inbound,last:'2027-01-31'}];
+  const revised=[outbound,inbound].map(row=>({...row,first:'2027-01-20'}));
+  assert.ok(check([...old,...revised]));
+  assert.equal(check(old),false);
+  assert.equal(check([...old,...revised.map(row=>({...row,last:'2027-02-28'}))]),false);
+});
+
+test('A holiday-only return cannot cover a missing regular bus',()=>{
+  const [outbound,inbound]=patterns.filter(r=>r.route==='B5X');
+  const check=rows=>validTimetable('B5X',{time:Date.now(),rows});
+  const special=row=>({...row,mask:0,on:['GoodFriday']});
+  assert.equal(check([outbound,special(inbound)]),false);
+  assert.ok(check([special(outbound),special(inbound)]));
+});
+
 test('Fewer journeys and a dated cancellation can still replace the regular M3 timetable',()=>{
   const s=makeSchedules();
   const rows=[1,7].map(id=>({...patterns.find(r=>r.route==='M3'&&r.id===id&&r.mask===62),
