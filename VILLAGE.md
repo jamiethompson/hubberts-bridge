@@ -71,7 +71,7 @@ The family, the PE timetable and the journeys are fictional. The calendar uses L
 
 ## Bank holiday events
 
-The [GOV.UK bank holidays feed](https://www.gov.uk/bank-holidays.json) drives the England and Wales calendar. The browser checks daily and retains the last valid update. A bundled snapshot covers 2021 to 2029. Village data shows the source and marks dates outside known coverage.
+The [GOV.UK bank holidays feed](https://www.gov.uk/bank-holidays.json) drives the England and Wales calendar. Each build checks for updates, and the browser checks again after 24 hours. A bundled snapshot covers 2021 to 2029 and preserves older years as they leave the feed. Village data shows the source and marks dates outside known coverage.
 
 ### What to look for
 
