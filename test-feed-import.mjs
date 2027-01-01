@@ -4,7 +4,7 @@ import {cp, mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import { makeSchedules, feedDownloads } from './game/schedules.mjs';
+import { makeSchedules, feedDownloads, validTimetable } from './game/schedules.mjs';
 import { extractFeed } from './game/feed-extract.mjs';
 import { decodeFeed } from './game/feed-reader.mjs';
 import { patterns } from './game/bus-snapshot.mjs';
@@ -33,6 +33,21 @@ const xml=`<TransXChange>
   <DepartureTime>10:00:00</DepartureTime>
  </VehicleJourney></VehicleJourneys>
 </TransXChange>`;
+const roundTrip=xml
+  .replace('</JourneyPatternSections>',`
+    <JourneyPatternSection id="returnLeg"><JourneyPatternTimingLink id="back">
+      <To><StopPointRef>270000008777</StopPointRef></To><RunTime>PT7M</RunTime>
+    </JourneyPatternTimingLink></JourneyPatternSection>
+  </JourneyPatternSections>`)
+  .replace('</Service>',`
+    <JourneyPattern id="return"><JourneyPatternSectionRefs>returnLeg</JourneyPatternSectionRefs></JourneyPattern>
+  </Service>`)
+  .replace('</VehicleJourneys>',`
+    <VehicleJourney>
+      <ServiceRef>local</ServiceRef><LineRef>line</LineRef><JourneyPatternRef>return</JourneyPatternRef>
+      <DepartureTime>14:00:00</DepartureTime>
+    </VehicleJourney>
+  </VehicleJourneys>`);
 const departure=s=>s.buses(date).find(b=>b[6]===3)?.[0];
 
 async function buildDirectory(t){
@@ -56,7 +71,7 @@ test('A partial build ships validated feeds and keeps the other routes and archi
   await refreshFeeds(output,async(url,options)=>{
     requests.push({url,options});
     if(url===holidaySource)return Response.json({[division]:{division,events}});
-    if(url===feedDownloads['36'])return new Response(xml);
+    if(url===feedDownloads['36'])return new Response(roundTrip);
     if(url===feedDownloads.B5X)return new Response(xml); // valid XML for the wrong route
     throw Error('Offline');
   },{warn:s=>warnings.push(s),log:s=>checks.push(s)});
@@ -69,6 +84,7 @@ test('A partial build ships validated feeds and keeps the other routes and archi
   const {makeSchedules:fromBuild}=await load('schedules');
   const schedules=fromBuild();
   assert.equal(departure(schedules),'10:33');
+  assert.equal(schedules.buses(date).find(b=>b[6]===4)[0],'14:07');
   const others=s=>s.buses(date).filter(b=>b[1]!=='36');
   assert.deepEqual(others(schedules),others(makeSchedules()));
   assert.deepEqual(schedules.trains(date),makeSchedules().trains(date));
@@ -89,6 +105,47 @@ test('A partial build ships validated feeds and keeps the other routes and archi
   holidays.loadHolidays(stored(now+1000));
   assert.equal(holidays.holidayAt('2027-06-01'),null);
   assert.ok(holidays.holidayAt('2027-05-31'));
+});
+
+test('A valid but one-way download keeps the bundled return and the last complete browser schedule',async t=>{
+  const {output,load}=await buildDirectory(t);
+  const request=async url=>url===feedDownloads['36']?new Response(xml):new Response('',{status:503});
+  const warnings=[];
+  await refreshFeeds(output,request,{warn:s=>warnings.push(s),log:()=>{}});
+  assert.ok(warnings.some(s=>s.startsWith('36 refresh failed')));
+  assert.equal((await load('build-feeds')).buildFeeds['36'],undefined);
+  const calls=s=>s.buses(date).filter(b=>b[1]==='36').map(b=>b[0]);
+  assert.deepEqual(calls((await load('schedules')).makeSchedules()),['10:28','14:07']);
+
+  const time=Date.now(),s=makeSchedules();
+  const complete=await decodeFeed('36',{xml:roundTrip});
+  const partial=await decodeFeed('36',{xml});
+  assert.ok(s.accept('36',{time,rows:complete.rows}));
+  assert.equal(s.accept('36',{time:time+1,rows:partial.rows}),false);
+  assert.deepEqual(calls(s),['10:33','14:07']);
+  const stale={getItem:key=>key.endsWith(':36')?JSON.stringify({time,rows:partial.rows}):null};
+  assert.deepEqual(calls(makeSchedules(stale)),['10:28','14:07']);
+});
+
+test('Each bus timetable period needs both directions, even with duplicates and older complete periods',()=>{
+  const time=Date.now();
+  for(const key of ['36','B5X','M3']){
+    const rows=patterns.filter(r=>r.route===key);
+    assert.ok(validTimetable(key,{time,rows}));
+    const one={...rows[0],first:'2027-06-01',last:null};
+    const duplicate={...one,time:'12:00'};
+    assert.equal(validTimetable(key,{time,rows:[...rows,one,duplicate]}),false,key);
+  }
+});
+
+test('Fewer journeys and a dated cancellation can still replace the regular M3 timetable',()=>{
+  const s=makeSchedules();
+  const rows=[1,7].map(id=>({...patterns.find(r=>r.route==='M3'&&r.id===id&&r.mask===62),
+    remove:id===7?[[date,date]]:[]}));
+  assert.ok(s.accept('M3',{time:Date.now(),rows}));
+  const ids=day=>s.buses(day).filter(b=>b[1]==='M3').map(b=>b[6]);
+  assert.deepEqual(ids(date),[1]);
+  assert.deepEqual(ids('2027-01-14'),[1,7]);
 });
 
 test('An unavailable build keeps all five fallbacks and does not hide output errors',async t=>{

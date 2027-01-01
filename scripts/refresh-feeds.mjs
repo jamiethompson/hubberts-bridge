@@ -14,7 +14,7 @@ async function download(key,request){
   const signal=AbortSignal.timeout(90000);
   const source=await extractFeed(key,(url,options)=>request(url,{...options,signal}));
   const {rows}=await decodeFeed(key,source);
-  if(!validTimetable(key,{rows,time:Date.now()}))throw Error('Invalid timetable');
+  if(!validTimetable(key,{rows,time:Date.now()}))throw Error('Invalid or incomplete timetable');
   return rows;
 }
 

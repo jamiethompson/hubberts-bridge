@@ -65,6 +65,8 @@ GitHub Actions builds and publishes the game on pushes to `main`, on manual runs
 
 Only the parsed records go into `dist/build-feeds.mjs`. The build leaves `game/` unchanged. The browser counts a successful build check towards its daily refresh and can still use newer cached data or a file you import. Older diary dates retain their bundled records when a feed moves on.
 
+For automatic updates, each bus timetable period must include both directions through Hubberts Bridge. A missing direction leaves the previous usable timetable or the bundled schedule in place. Operators can still reduce the frequency or cancel individual journeys. You can import a one-way file manually in **Timetable → Data sources**.
+
 Use `HUBBERTS_OFFLINE=1 npm run build` or `HUBBERTS_OFFLINE=1 npm run check` to skip network requests and use the checked-in snapshots. `npm start` always serves `game/`.
 
 ### Browser caching

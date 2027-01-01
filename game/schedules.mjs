@@ -10,6 +10,21 @@ const ttl=24*3600000;
 const keyFor=k=>'hubberts-bridge:feed:1:'+k;
 const failureKey=k=>keyFor(k)+':failed';
 function covers(row,iso){return row.first<=iso && (!row.last || row.last>=iso);}
+
+// All three local routes serve two directions. Check each published period
+// independently so a previous timetable can't supply a missing return.
+// The operator can still reduce frequency or cancel individual service days.
+function coversBothDirections(rows){
+  const periods=new Map();
+  for(const row of rows){
+    const period=row.first+'/'+(row.last??'');
+    if(!periods.has(period))periods.set(period,new Set());
+    if(row.mask || row.add.length || row.on.length)
+      periods.get(period).add(busRows[row.id][3]);
+  }
+  return [...periods.values()].every(directions=>directions.size===2);
+}
+
 export function validTimetable(key,entry) {
   if(!feeds.includes(key)||!entry || !Number.isFinite(entry.time) || entry.time>Date.now()+3600000)return false;
   const {rows}=entry;
@@ -22,9 +37,11 @@ export function validTimetable(key,entry) {
       [r.origin,r.destination].every(s=>typeof s==='string'&&s.length<144&&!/[<>"&]/.test(s))))return false;
     return ['E','W'].every(dir=>rows.filter(t=>t.direction===dir && t.operator==='EM').length>=10);
   }
-  return rows.every(r=>r.route===key && busRows[r.id]?.[1]===key && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.time)
-    && Number.isInteger(r.mask)&&Number.isInteger(r.shift)&&r.shift>=0&&r.shift<3 &&
-    ['on','off','remove','add'].every(k=>Array.isArray(r[k]))&&[...r.remove,...r.add].every(a=>Array.isArray(a)&&validDate(a[0])&&validDate(a[1])));
+  const validRows=rows.every(r=>r.route===key && busRows[r.id]?.[1]===key && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.time)
+    && Number.isInteger(r.mask)&&r.mask>=0&&r.mask<=127&&Number.isInteger(r.shift)&&r.shift>=0&&r.shift<3 &&
+    ['on','off','remove','add'].every(k=>Array.isArray(r[k]))&&[...r.remove,...r.add].every(a=>Array.isArray(a)&&validDate(a[0])&&validDate(a[1])&&a[0]<=a[1]));
+  // Players can deliberately import a file for just one journey.
+  return validRows && (entry.local===true || coversBothDirections(rows));
 }
 
 export function makeSchedules(storage) {
