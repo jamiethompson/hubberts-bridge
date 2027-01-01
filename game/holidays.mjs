@@ -1,12 +1,14 @@
 import {validDate} from './dates.mjs';
 import {bundledHolidays} from './holiday-snapshot.mjs';
+import {buildFeeds} from './build-feeds.mjs';
 
 // Calendar dates are London civil days, not instants in the player's timezone.
 // https://www.api.gov.uk/gds/bank-holidays/
 export const holidaySource='https://www.gov.uk/bank-holidays.json';
 const region='england-and-wales',key='hubberts-bridge:bank-holidays:1';
 const hour=3600000;
-let storage,checked=0,failed=0,busy=false;
+const built=buildFeeds.holidays;
+let storage,checked=built?.time??0,failed=0,busy=false;
 let calendar=new Map(),years=new Set(),updated=new Set();
 export let holidayRevision=0;
 export const holidayAt=iso=>calendar.get(iso)??null;
@@ -48,13 +50,17 @@ export function parseHolidays(feed){
   const part=feed?.[region];
   return part?.division===region?validate(part.events):null;
 }
-function install(rows){
+// GOV.UK rolls old years off the feed. Keep archived years for the diary,
+// replacing whole years so a moved or withdrawn holiday disappears.
+function replaceYears(previous,rows){
   const live=new Set(rows.map(e=>e.date.slice(0,4)));
-  // The API rolls old years off the feed. A Diary visit to an archived
-  // year still uses the bundled record. Never union two versions of a year.
-  const all=bundledHolidays.filter(e=>!live.has(e.date.slice(0,4))).concat(rows);
+  return previous.filter(e=>!live.has(e.date.slice(0,4))).concat(rows);
+}
+const baseline=replaceYears(bundledHolidays,built?.rows??[]);
+function install(rows){
+  const all=replaceYears(baseline,rows);
   all.sort((a,b)=>a.date.localeCompare(b.date));
-  updated=live;
+  updated=new Set([...(built?.rows??[]),...rows].map(e=>e.date.slice(0,4)));
   if(calendar.size===all.length&&all.every(e=>{
     const old=calendar.get(e.date);
     return old?.title===e.title&&old.notes===e.notes;
@@ -67,10 +73,11 @@ function install(rows){
 install([]);
 export function loadHolidays(local){
   storage=local;
-  checked=failed=0;
+  checked=built?.time??0;
+  failed=0;
   try{
     const saved=JSON.parse(storage?.getItem(key)??'null');
-    if(Number.isFinite(saved?.time)&&saved.time>0&&saved.time<=Date.now()+60000){
+    if(Number.isFinite(saved?.time)&&saved.time>checked&&saved.time<=Date.now()+60000){
       const rows=validate(saved.rows);
       if(rows){
         checked=saved.time;
@@ -81,17 +88,23 @@ export function loadHolidays(local){
   return install([]);
 }
 
+export async function fetchHolidays(signal,request=fetch){
+  const response=await request(holidaySource,{signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'});
+  if(!response.ok)throw Error('GOV.UK unavailable');
+  const rows=parseHolidays(await response.json());
+  const year=String(new Date(Date.now()).getUTCFullYear());
+  if(!rows||!rows.some(e=>e.date.startsWith(year)))
+    throw Error('Incomplete England and Wales calendar');
+  return rows;
+}
+
 export async function refreshHolidays(force=false){
   const now=Date.now();
   if(busy||(!force&&(now-checked<24*hour||now-failed<hour)))return false;
   busy=true;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
   try{
-    const response=await fetch(holidaySource,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-cache'});
-    if(!response.ok)throw Error('GOV.UK unavailable');
-    const rows=parseHolidays(await response.json());
-    if(!rows||!rows.some(e=>e.date.startsWith(String(new Date(now).getUTCFullYear()))))
-      throw Error('Incomplete England and Wales calendar');
+    const rows=await fetchHolidays(controller.signal);
     const changed=install(rows);
     checked=now;
     failed=0;

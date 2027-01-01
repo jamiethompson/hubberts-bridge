@@ -87,9 +87,10 @@ test('Watch shortcuts keep early services on their own calendar day',()=>{
 });
 test('An overnight bus uses the feed valid on the day the journey began',()=>{
   const s=makeSchedules();
-  const rows=[{first:'2027-02-01',last:'2027-02-01',route:'M3',id:0,time:'02:57',
-    shift:1,mask:127,add:[],remove:[],on:[],off:[]}];
+  const service={first:'2027-02-01',last:'2027-02-01',route:'M3',mask:127,add:[],remove:[],on:[],off:[]};
+  const rows=[{...service,id:6,time:'17:08',shift:0},{...service,id:0,time:'02:57',shift:1}];
   assert.equal(s.accept('M3',{time:Date.now(),rows}),true);
+  assert.equal(s.buses('2027-02-01').find(b=>b[6]===6)[0],'17:08');
   const runs=s.buses('2027-02-02');
   assert.equal(runs.find(b=>b[6]===0)[0],'02:57');
   assert.ok(runs.some(b=>b[6]===7));

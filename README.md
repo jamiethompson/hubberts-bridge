@@ -53,11 +53,25 @@ The village clock follows UK local time. Published timetables and local records 
 | Command | Purpose |
 | --- | --- |
 | `npm test` | Run the Node.js tests |
-| `npm run build` | Recreate `dist/` with the static game files using Bash |
+| `npm run build` | Recreate `dist/` and refresh the timetables and bank holidays |
 | `npm run validate` | Check the contents, module syntax and asset references in `dist/` |
 | `npm run check` | Run the tests, build and validation in sequence |
 
 The contents of `dist/` can be served from a static web server. The local preview server is only needed during development.
+
+### Feed updates
+
+GitHub Actions builds and publishes the game on pushes to `main`, on manual runs and daily at 04:17 UTC. Each build checks the Network Rail working timetable, bus routes 36, B5X and M3, and England and Wales bank holidays from GOV.UK. The build log compares each feed with the checked-in snapshot. If a source times out or fails validation, the game keeps its bundled data for that source.
+
+Only the parsed records go into `dist/build-feeds.mjs`. The build leaves `game/` unchanged. The browser counts a successful build check towards its daily refresh and can still use newer cached data or a file you import. Older diary dates retain their bundled records when a feed moves on.
+
+For automatic updates, each bus timetable period must include both directions through Hubberts Bridge. A missing direction leaves the previous usable timetable or the bundled schedule in place. Operators can still reduce the frequency or cancel individual journeys. You can import a one-way file manually in **Timetable → Data sources**.
+
+Use `HUBBERTS_OFFLINE=1 npm run build` or `HUBBERTS_OFFLINE=1 npm run check` to skip network requests and use the checked-in snapshots. `npm start` always serves `game/`.
+
+### Browser caching
+
+Each build adds one random `?v=` value to the stylesheet, manifest and all local JavaScript URLs, including the feed snapshot and timetable worker. This lets a daily build refresh the data even when the commit stays the same. Images and fonts use a hash of their contents, so unchanged files keep their URLs. The build version never appears in local storage keys. Saved games and settings carry over on the same origin.
 
 ### Artwork
 

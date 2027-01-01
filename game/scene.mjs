@@ -163,9 +163,9 @@ function water(ctx, seconds) {
   }
 }
 
-async function loadImage(name) {
+async function loadImage(url) {
   const image = new Image();
-  image.src = './' + name + '.png';
+  image.src = url;
   await image.decode();
   return image;
 }
@@ -200,7 +200,7 @@ export async function createScene(onSelect, onRoadChange, showBuses) {
   const [worksX,worksY] = position(-116,-561);
   const ctx = canvas.getContext('2d', { alpha: false });
   const [ground, front, lights, cabin, treeMask] = await Promise.all(
-    ['ground', 'front', 'lights', 'cabin', 'golf-canopy'].map(loadImage),
+    ['./ground.png', './front.png', './lights.png', './cabin.png', './golf-canopy.png'].map(loadImage),
   );
   const rustle=foliage(ground);
   const canopy=readCanopy(treeMask);

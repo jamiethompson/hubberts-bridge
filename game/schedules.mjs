@@ -1,6 +1,7 @@
-import {busFromFeed} from './parse-bus.mjs';
+import {busFromFeed,coversBothDirections} from './parse-bus.mjs';
+import {buildFeeds} from './build-feeds.mjs';
 import {patterns} from './bus-snapshot.mjs';
-import {railRows,railForDate,railInfoForDate} from './rail-week.mjs';
+import {railRows,railForDate,railInfoForDate,lastDate} from './rail-week.mjs';
 import {londonTimestamp,validDate} from './dates.mjs';
 import {busRows} from './bus-week.mjs';
 export {feedDownloads} from './feed-extract.mjs';
@@ -9,11 +10,12 @@ const ttl=24*3600000;
 const keyFor=k=>'hubberts-bridge:feed:1:'+k;
 const failureKey=k=>keyFor(k)+':failed';
 function covers(row,iso){return row.first<=iso && (!row.last || row.last>=iso);}
-function valid(key,entry) {
+
+export function validTimetable(key,entry) {
   if(!feeds.includes(key)||!entry || !Number.isFinite(entry.time) || entry.time>Date.now()+3600000)return false;
   const {rows}=entry;
   if(!Array.isArray(rows)||!rows.length||rows.length>1200)return false;
-  if(!rows.every(r=>validDate(r.first) && (!r.last||validDate(r.last))))return false;
+  if(!rows.every(r=>r && validDate(r.first) && (!r.last||(validDate(r.last)&&r.first<=r.last))))return false;
   if(key==='rail'){
     if(!rows.every(r=>/^[0-9][A-Z0-9]{3}$/.test(r.id)&&/^[A-Z0-9]{6}$/.test(r.uid)
       && /^[A-Za-z]+$/.test(r.days)&&['W','E'].includes(r.direction)&&validDate(r.last)
@@ -21,9 +23,11 @@ function valid(key,entry) {
       [r.origin,r.destination].every(s=>typeof s==='string'&&s.length<144&&!/[<>"&]/.test(s))))return false;
     return ['E','W'].every(dir=>rows.filter(t=>t.direction===dir && t.operator==='EM').length>=10);
   }
-  return rows.every(r=>r.route===key && busRows[r.id]?.[1]===key && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.time)
-    && Number.isInteger(r.mask)&&Number.isInteger(r.shift)&&r.shift>=0&&r.shift<3 &&
-    ['on','off','remove','add'].every(k=>Array.isArray(r[k]))&&[...r.remove,...r.add].every(a=>Array.isArray(a)&&validDate(a[0])&&validDate(a[1])));
+  const validRows=rows.every(r=>r.route===key && busRows[r.id]?.[1]===key && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(r.time)
+    && Number.isInteger(r.mask)&&r.mask>=0&&r.mask<=127&&Number.isInteger(r.shift)&&r.shift>=0&&r.shift<3 &&
+    ['on','off','remove','add'].every(k=>Array.isArray(r[k]))&&[...r.remove,...r.add].every(a=>Array.isArray(a)&&validDate(a[0])&&validDate(a[1])&&a[0]<=a[1]));
+  // Players can deliberately import a file for just one journey.
+  return validRows && (entry.local===true || coversBothDirections(key,rows));
 }
 
 export function makeSchedules(storage) {
@@ -32,21 +36,34 @@ export function makeSchedules(storage) {
   for(const key of feeds){
     try{
       const failed=Number(storage?.getItem(failureKey(key)));
-      if(failed>0 && failed<=Date.now() && Date.now()-failed<ttl){
+      if(failed>(buildFeeds[key]?.time??0) && failed<=Date.now() && Date.now()-failed<ttl){
         failedAt.set(key,failed);
         status.set(key,'error');
       }
       const data=JSON.parse(storage?.getItem(keyFor(key))??'null');
-      if(valid(key,data))cache.set(key,data);
+      if(validTimetable(key,data))cache.set(key,data);
     }catch{}
   }
-  const fresh=(k,iso)=>cache.get(k)?.rows?.some(r=>covers(r,iso));
+  // A new working timetable can be published before the current one ends.
+  // Compare only records that cover the selected service day.
+  function forDate(key,iso){
+    const saved=cache.get(key),built=buildFeeds[key];
+    const matches=entry=>entry?.rows.some(r=>covers(r,iso));
+    if(!matches(saved))return matches(built)?built:null;
+    return saved.local || !matches(built) || saved.time>=built.time ? saved : built;
+  }
   function railData(iso) {
-    const data=cache.get('rail')?.rows;
-    if(!data)return railRows;
-    const info=railInfoForDate(iso,data);
-    if(info.covered || (iso>info.last && !railInfoForDate(iso,railRows).covered))return data;
-    return railRows;
+    const entry=forDate('rail',iso);
+    if(entry)return entry.rows;
+    // Beyond coverage, repeat the most recent completed weekday pattern.
+    if(iso<=lastDate)return railRows;
+    let last=lastDate;
+    for(const data of [buildFeeds.rail,cache.get('rail')]){
+      if(!data)continue;
+      const end=railInfoForDate(iso,data.rows).last;
+      if(end<iso && end>last)last=end;
+    }
+    return forDate('rail',last)?.rows??railRows;
   }
   // The diary, lifts and replacement coaches all inspect overlapping dates.
   // Share the read-only timetable for each date, never scores or running state.
@@ -70,11 +87,11 @@ export function makeSchedules(storage) {
   }
   function buses(date){
     return busFromFeed(date,serviceDay=>feeds.slice(1).flatMap(k=>
-      fresh(k,serviceDay)?cache.get(k).rows:patterns.filter(p=>p.route===k)
+      forDate(k,serviceDay)?.rows??patterns.filter(p=>p.route===k)
     ));
   }
   function accept(key,data){
-    if(!valid(key,data))return false;
+    if(!validTimetable(key,data))return false;
     const old=cache.get(key);
     if(old && old.time>data.time)return false;
     if(!old || JSON.stringify(old.rows)!==JSON.stringify(data.rows))changed=true;
@@ -86,15 +103,16 @@ export function makeSchedules(storage) {
     return true;
   }
   function summary(k,iso){
-    const entry=cache.get(k);
+    const entry=forDate(k,iso);
     const state=status.get(k);
     const bundled=k==='rail'?'Bundled working timetable':'Bundled timetable';
     let result=bundled;
-    if(entry && fresh(k,iso)){
+    if(entry){
       const when=londonTimestamp(entry.time);
-      result=(entry.local?'Imported ':Date.now()-entry.time>=ttl?'Saved ':'Updated ')+when;
+      if(entry===buildFeeds[k])result='Bundled · checked '+when;
+      else result=(entry.local?'Imported ':Date.now()-entry.time>=ttl?'Saved ':'Updated ')+when;
     }else if(k==='rail' && !info(iso).covered)result='Outside timetable dates';
-    else if(entry)result='Bundled data for this date';
+    else if(cache.has(k)||buildFeeds[k])result='Bundled data for this date';
     if(state==='busy')return 'Checking…';
     if(state==='import')return 'Reading file…';
     if(state==='rejected')return 'File not recognised · '+result;
@@ -117,7 +135,7 @@ export function makeSchedules(storage) {
   function refresh(force,callback=()=>{}) {
     if(running)return;
     const now=Date.now();
-    const due=k=>now-Math.max(cache.get(k)?.time||0,failedAt.get(k)||0)>=ttl;
+    const due=k=>now-Math.max(buildFeeds[k]?.time||0,cache.get(k)?.time||0,failedAt.get(k)||0)>=ttl;
     const pending=new Set(feeds.filter(k=>!imports.has(k) && (force || due(k))));
     if(!pending.size)return;
     running=true;

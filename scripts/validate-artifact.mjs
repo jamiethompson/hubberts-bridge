@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {readFileSync,existsSync,readdirSync} from 'node:fs';
+import {hash} from 'node:crypto';
+import {readFileSync,readdirSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 const files=readdirSync('dist',{withFileTypes:true}).map(entry=>{
   const name=entry.name;
@@ -8,13 +9,21 @@ const files=readdirSync('dist',{withFileTypes:true}).map(entry=>{
     'Unexpected file or directory in static build: '+name);
   return name;
 });
+const html=readFileSync('dist/index.html','utf8');
+const version=/src=["']\.\/app\.mjs\?v=([a-f0-9]{16})["']/.exec(html)?.[1];
+assert(version,'Missing build version on app.mjs');
 for (const name of files) {
-  if(!name.endsWith('.mjs') && name!=='index.html')continue;
+  if(!/\.(html|mjs|css|webmanifest)$/.test(name))continue;
   const data=readFileSync('dist/'+name,'utf8');
   assert(!data.includes("fetch('/feeds/"));
   if(name.endsWith('.mjs'))execFileSync(process.execPath,['--check','dist/'+name]);
-  for(const match of data.matchAll(/['"]\.\/([\w.-]+\.(mjs|webmanifest|css|png|woff))['"]/g))
-    assert(existsSync('dist/'+match[1]),name+' missing '+match[1]);
+  if(name==='build-feeds.mjs')continue;
+  for(const [,target,query] of data.matchAll(/['"]\.\/([\w.-]+\.(?:mjs|webmanifest|css|png|woff))(\?[^'"]*)?['"]/g)){
+    assert(files.includes(target),name+' missing '+target);
+    const expected=/\.(png|woff)$/.test(target)
+      ? hash('sha256',readFileSync('dist/'+target)).slice(0,16) : version;
+    assert.equal(query,'?v='+expected,name+' has a stale or missing version for '+target);
+  }
 }
 for(const name of ['index.html','app.webmanifest','icon.png','ground.png','front.png','cabin.png','lights.png','app.mjs','style.css','hubberts-regular.woff','hubberts-bold.woff'])
   assert(files.includes(name),name);

@@ -125,6 +125,35 @@ function holidayTags(date) {
     : [...tags,'AllHolidaysExceptChristmas','AllBankHolidays'];
 }
 const spans = (p,date) => p.first<=date && (!p.last || p.last>=date);
+
+function latestPeriods(rows,date){
+  const byRoute=new Map();
+  for(const p of rows) if(spans(p,date) && (!byRoute.has(p.route) || byRoute.get(p.route)<p.first))
+    byRoute.set(p.route,p.first);
+  return byRoute;
+}
+
+// Automatic feeds replace a whole route. Check the same edition the game
+// will select whenever a period starts or the previous one expires.
+export function coversBothDirections(route,rows){
+  const boundaries=new Set();
+  for(const row of rows){
+    boundaries.add(row.first);
+    if(row.last)boundaries.add(calendarDay(row.last,1));
+  }
+  for(const date of boundaries){
+    const first=latestPeriods(rows,date).get(route);
+    if(!first)continue; // Uncovered dates use the bundled timetable.
+    const active=rows.filter(r=>r.first===first && spans(r,date));
+    const weekly=active.filter(r=>r.mask);
+    // Check the pattern as a whole, allowing individual days to have fewer
+    // trips. A holiday-only service cannot stand in for a regular return.
+    const service=weekly.length?weekly:active.filter(r=>r.add.length||r.on.length);
+    if(new Set(service.map(r=>busRows[r.id][3])).size!==2)return false;
+  }
+  return true;
+}
+
 function runs(p,date,tags) {
   if (!spans(p,date)) return false;
   const covers = ([from,to]) => from<=date && date<=to;
@@ -143,11 +172,8 @@ export function busFromFeed(iso, patterns) {
   const result = new Map();
   const festive = iso >= '2026-12-24' && iso <= '2027-01-04';
   const newest = date => {
-    const byRoute = new Map();
     const rows=typeof patterns==='function'?patterns(date):patterns;
-    for (const p of rows) if (spans(p,date) && (!byRoute.has(p.route) || byRoute.get(p.route)<p.first))
-      byRoute.set(p.route,p.first);
-    return {byRoute,tags:holidayTags(date),rows};
+    return {byRoute:latestPeriods(rows,date),tags:holidayTags(date),rows};
   };
   const current = newest(iso);
   // The published festive notice supplies missing runs at the service

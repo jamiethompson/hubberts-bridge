@@ -3,6 +3,8 @@ name: Publish game to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 4 * * *' # Daily at 04:17 UTC
   workflow_dispatch:
 
 permissions:
